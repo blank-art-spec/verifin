@@ -198,7 +198,7 @@ Veri Fin 已有的**可复用 widget / 弹窗 helper / 对话框 / 纯函数**�
 | `ChinaWorkdayCalendar` / `mainlandChinaWorkdayCalendar` / `AccountReminderSchedule` | 纯日期规则 / 离线数据 / 原生排程 | `reminder/china_workday_calendar.dart` / Android `AccountReminderSchedule.kt` | 全国放假与补班日历，内置 2026 年兜底；Controller 合并已校验下载年度，`toJson` 同步原生私有快照。未知年度返回未知，不假定工作周；原生按日历搜索下一次、送达前重查，支持跨长假与时区变化 |
 | `WorkdayCalendarPage` / `WorkdayCalendarSettings` / `HolidayCalendarDocument` / `HolidayCalendarClient` | 全局工具页 / KV 配置 / 年度协议 / HTTPS 客户端 | `workday_calendar_page.dart` / `reminder/workday_calendar_sync.dart` / `reminder/workday_calendar_client.dart` | 显式授权后每天检查当前及下一年度，跨年重新检查；固定来源、分块体积限制、总超时、无重定向、空占位及七类节日覆盖校验。下载等待不占账目队列，成功落盘才更新独立通知源；关闭保留缓存，初始化撤权并清缓存 |
 | `AppUnlockScope` | 状态作用域 | `app_lock_gate.dart` | 只公开应用锁当前是否解锁；账户提醒操作在解锁后消费，不提供绕过认证能力 |
-| `CreditAccountCycleCard` | 首页展开详情 Widget | `home_page.dart` | 信用账户摘要点行后显示；按信用主体聚合币种子账户，分开显示本账期净消费、当前账期欠款、正式账单与到期流水待还、总欠款、出账/还款日和账期预算进度；日历结转只计算视图，正式快照优先 |
+| `CreditAccountCycleCard` | 首页展开详情 Widget | `home_page.dart` | 与信用账户摘要共用同一份 `CreditCycleOverview`。摘要取 `netSpending` 展示净消费，并保留待还或当前欠款。点行后分开显示本账期净消费、当前账期欠款、正式账单与到期流水待还、总欠款、出账/还款日和账期预算进度。日历结转只计算视图，正式快照优先 |
 | `HomeTrendPanel` | 首页概览 Widget | `home_page.dart` | 按实际字体与金额宽度分配主金额和右侧胶囊；放不下时胶囊换行，金额不省略，三个指标方块随宽度和字体换行 |
 | `AccountSectionCard` | Widget | `common_widgets.dart` | 资产页账户分区卡（可折叠 + 分区合计）；普通资产页折叠状态由 Controller 按账本/视图模式持久化，设置页可在草稿中调整；同时服务类型、文件夹分组和隐藏账户等分区，拖拽只由 `sectionDragIndex != null` 开启，`sectionDragImmediate` 控制即时/延迟拖拽 |
 | `accountListBalanceStyle` | 样式函数 | `common_widgets.dart` | 资产列表主账户与普通账户余额共用：`titleMedium` / w600 / `onSurfaceVariant`；不计入资产=弱化 |

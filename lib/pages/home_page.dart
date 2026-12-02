@@ -396,25 +396,16 @@ class _HomeCreditAccountsPanelState extends State<_HomeCreditAccountsPanel> {
     );
   }
 
-  /// 绘制单个账户摘要；金额只取该信用主体自身币种的账期快照。
-  /// [item] 包含账户、子账户和已计算的账期数据，点击后展开完整卡片。
+  /// 在首页直接展示 [item] 的本账期净消费，以及原有的待还或欠款金额。
+  ///
+  /// 两项金额共用控制器算好的账期快照和展示币种。提前还款会降低欠款，
+  /// 但不会减少净消费；缺少账期规则或汇率时只说明原因，避免把未知金额显示为零。
+  /// [context] 提供主题和本地化文案，点击整行可展开或收起该账户的完整账期卡片。
   Widget _summaryRow(BuildContext context, _HomeCreditItem item) {
     final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
     final snapshot = item.overview;
     final hasBilled = (snapshot?.billedOutstanding ?? 0) > 0;
-    final label = snapshot == null
-        ? l10n.creditCycleSetupHint
-        : snapshot.missingConversion
-        ? l10n.creditCycleMissingRate
-        : hasBilled
-        ? '${l10n.billedOutstandingLabel} · ${l10n.creditDueDateLabel} ${l10n.dateMonthDay(snapshot.dueDate)}'
-        : l10n.creditCycleCurrentDebt;
-    final value = snapshot == null || snapshot.missingConversion
-        ? l10n.notSet
-        : formatUserMoney(
-            hasBilled ? snapshot.billedOutstanding : snapshot.currentCycleDebt,
-            item.account.currencyCode,
-          );
     return InkWell(
       key: Key('home_credit_summary_${item.account.id}'),
       onTap: () => setState(() {
@@ -422,43 +413,53 @@ class _HomeCreditAccountsPanelState extends State<_HomeCreditAccountsPanel> {
       }),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 10),
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(
                     item.account.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ],
-              ),
+                ),
+                if (snapshot == null || snapshot.missingConversion)
+                  Text(l10n.notSet, style: theme.textTheme.bodySmall),
+                const Icon(Icons.chevron_right_rounded, size: 18),
+              ],
             ),
-            const SizedBox(width: 8),
-            Flexible(
-              child: Text(
-                value,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.end,
-                style: Theme.of(
-                  context,
-                ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+            if (snapshot == null || snapshot.missingConversion)
+              Text(
+                snapshot == null
+                    ? l10n.creditCycleSetupHint
+                    : l10n.creditCycleMissingRate,
+                style: theme.textTheme.bodySmall,
+              )
+            else ...<Widget>[
+              DetailInfoRow(
+                inline: true,
+                label: l10n.creditCycleNetSpending,
+                value: formatUserMoney(
+                  snapshot.netSpending,
+                  item.account.currencyCode,
+                ),
               ),
-            ),
-            const Icon(Icons.chevron_right_rounded, size: 18),
+              DetailInfoRow(
+                inline: true,
+                label: hasBilled
+                    ? '${l10n.billedOutstandingLabel} · ${l10n.creditDueDateLabel} ${l10n.dateMonthDay(snapshot.dueDate)}'
+                    : l10n.creditCycleCurrentDebt,
+                value: formatUserMoney(
+                  hasBilled
+                      ? snapshot.billedOutstanding
+                      : snapshot.currentCycleDebt,
+                  item.account.currencyCode,
+                ),
+              ),
+            ],
           ],
         ),
       ),
