@@ -98,6 +98,294 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// No description provided for @tigerTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'老虎证券'**
+  String get tigerTitle;
+
+  /// No description provided for @tigerConnect.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接老虎证券'**
+  String get tigerConnect;
+
+  /// No description provided for @tigerLinkExisting.
+  ///
+  /// In zh, this message translates to:
+  /// **'绑定已有证券账户'**
+  String get tigerLinkExisting;
+
+  /// No description provided for @tigerNew.
+  ///
+  /// In zh, this message translates to:
+  /// **'新建老虎证券账户'**
+  String get tigerNew;
+
+  /// No description provided for @tigerAuthorization.
+  ///
+  /// In zh, this message translates to:
+  /// **'账户授权'**
+  String get tigerAuthorization;
+
+  /// No description provided for @tigerConsent.
+  ///
+  /// In zh, this message translates to:
+  /// **'在老虎官方页面选择资金账号，只授予账户查询权限。授权和账户快照加密保存在本机，最长 15 天后需要重新授权。'**
+  String get tigerConsent;
+
+  /// No description provided for @tigerBrowserDone.
+  ///
+  /// In zh, this message translates to:
+  /// **'请返回 Veri Fin 继续。'**
+  String get tigerBrowserDone;
+
+  /// No description provided for @tigerSelect.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择资金账号'**
+  String get tigerSelect;
+
+  /// No description provided for @tigerEmptyAccounts.
+  ///
+  /// In zh, this message translates to:
+  /// **'本次授权中没有可查询的资金账号。'**
+  String get tigerEmptyAccounts;
+
+  /// No description provided for @tigerReadOnly.
+  ///
+  /// In zh, this message translates to:
+  /// **'只读连接'**
+  String get tigerReadOnly;
+
+  /// No description provided for @tigerOffline.
+  ///
+  /// In zh, this message translates to:
+  /// **'最近成功获取'**
+  String get tigerOffline;
+
+  /// No description provided for @tigerRefresh.
+  ///
+  /// In zh, this message translates to:
+  /// **'立即刷新'**
+  String get tigerRefresh;
+
+  /// No description provided for @tigerReconnect.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新授权'**
+  String get tigerReconnect;
+
+  /// No description provided for @tigerDisconnect.
+  ///
+  /// In zh, this message translates to:
+  /// **'断开连接'**
+  String get tigerDisconnect;
+
+  /// No description provided for @tigerDisconnectHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除此主账户在本机的授权和券商快照。已确认的期初和本地交易会保留。你也可以在老虎开发者中心撤销授权。'**
+  String get tigerDisconnectHint;
+
+  /// No description provided for @tigerAssets.
+  ///
+  /// In zh, this message translates to:
+  /// **'证券账户资产'**
+  String get tigerAssets;
+
+  /// No description provided for @tigerNet.
+  ///
+  /// In zh, this message translates to:
+  /// **'净清算值'**
+  String get tigerNet;
+
+  /// No description provided for @tigerPositions.
+  ///
+  /// In zh, this message translates to:
+  /// **'股票与期权对账'**
+  String get tigerPositions;
+
+  /// No description provided for @tigerBrokerQty.
+  ///
+  /// In zh, this message translates to:
+  /// **'券商数量'**
+  String get tigerBrokerQty;
+
+  /// No description provided for @tigerLocalQty.
+  ///
+  /// In zh, this message translates to:
+  /// **'账本数量'**
+  String get tigerLocalQty;
+
+  /// No description provided for @tigerDifference.
+  ///
+  /// In zh, this message translates to:
+  /// **'数量差额'**
+  String get tigerDifference;
+
+  /// No description provided for @tigerAverage.
+  ///
+  /// In zh, this message translates to:
+  /// **'券商平均成本'**
+  String get tigerAverage;
+
+  /// No description provided for @tigerValue.
+  ///
+  /// In zh, this message translates to:
+  /// **'券商市值'**
+  String get tigerValue;
+
+  /// No description provided for @tigerPnl.
+  ///
+  /// In zh, this message translates to:
+  /// **'未实现盈亏'**
+  String get tigerPnl;
+
+  /// No description provided for @tigerNoPositions.
+  ///
+  /// In zh, this message translates to:
+  /// **'本次查询没有股票或期权持仓。'**
+  String get tigerNoPositions;
+
+  /// No description provided for @tigerNoData.
+  ///
+  /// In zh, this message translates to:
+  /// **'未提供'**
+  String get tigerNoData;
+
+  /// No description provided for @tigerOpening.
+  ///
+  /// In zh, this message translates to:
+  /// **'确认建立期初'**
+  String get tigerOpening;
+
+  /// No description provided for @tigerOpeningTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'预览期初'**
+  String get tigerOpeningTitle;
+
+  /// No description provided for @tigerOpeningIntro.
+  ///
+  /// In zh, this message translates to:
+  /// **'核对下方所选币种的现金和全部股票、期权。确认后将它们作为该币种账户的期初，融资现金和空头按原方向保留。'**
+  String get tigerOpeningIntro;
+
+  /// No description provided for @tigerOpeningBlocked.
+  ///
+  /// In zh, this message translates to:
+  /// **'这个币种缺少可用现金、价格或合约资料，无法完整建立期初。你仍可绑定现有账户对账。'**
+  String get tigerOpeningBlocked;
+
+  /// No description provided for @tigerNeedsParent.
+  ///
+  /// In zh, this message translates to:
+  /// **'请先为已有证券账户启用多币种主账户，再为其他币种建立期初。'**
+  String get tigerNeedsParent;
+
+  /// No description provided for @tigerOpeningConfirm.
+  ///
+  /// In zh, this message translates to:
+  /// **'将当前显示的现金及持仓写入新账户？之后的刷新只用于对账。'**
+  String get tigerOpeningConfirm;
+
+  /// No description provided for @tigerChooseCurrency.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看币种'**
+  String get tigerChooseCurrency;
+
+  /// No description provided for @tigerLocalCash.
+  ///
+  /// In zh, this message translates to:
+  /// **'账本现金'**
+  String get tigerLocalCash;
+
+  /// No description provided for @tigerCashDifference.
+  ///
+  /// In zh, this message translates to:
+  /// **'现金差额'**
+  String get tigerCashDifference;
+
+  /// No description provided for @tigerFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂时无法取得券商数据，请稍后重试。最近成功的结果仍可查看。'**
+  String get tigerFailed;
+
+  /// No description provided for @tigerAuthError.
+  ///
+  /// In zh, this message translates to:
+  /// **'授权未完成，请返回应用后重新连接。'**
+  String get tigerAuthError;
+
+  /// No description provided for @tigerScopeError.
+  ///
+  /// In zh, this message translates to:
+  /// **'请重新授权，仅选择账户查询权限。'**
+  String get tigerScopeError;
+
+  /// No description provided for @tigerExpired.
+  ///
+  /// In zh, this message translates to:
+  /// **'授权已到期或已撤销，请重新授权。'**
+  String get tigerExpired;
+
+  /// No description provided for @tigerStoreError.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法读写本机加密存储，请重试。'**
+  String get tigerStoreError;
+
+  /// No description provided for @tigerDuplicate.
+  ///
+  /// In zh, this message translates to:
+  /// **'这个资金账号已绑定到其他证券主账户，或与原绑定不一致。'**
+  String get tigerDuplicate;
+
+  /// No description provided for @tigerStage.
+  ///
+  /// In zh, this message translates to:
+  /// **'期初预览'**
+  String get tigerStage;
+
+  /// No description provided for @tigerLocalOnly.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅账本有记录'**
+  String get tigerLocalOnly;
+
+  /// No description provided for @tigerLedgerHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'刷新只更新券商快照。数量差额按券商减账本计算。'**
+  String get tigerLedgerHint;
+
+  /// No description provided for @tigerWaiting.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在等待授权或查询账户…'**
+  String get tigerWaiting;
+
+  /// No description provided for @tigerSelectLocal.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择要绑定的本地证券账户'**
+  String get tigerSelectLocal;
+
+  /// No description provided for @tigerStorageRetry.
+  ///
+  /// In zh, this message translates to:
+  /// **'重试读取密库'**
+  String get tigerStorageRetry;
+
+  /// No description provided for @tigerOpeningSaved.
+  ///
+  /// In zh, this message translates to:
+  /// **'期初已保存'**
+  String get tigerOpeningSaved;
+
   /// No description provided for @accountEntryReminderTitle.
   ///
   /// In zh, this message translates to:

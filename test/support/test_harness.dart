@@ -65,12 +65,26 @@ Future<VeriFinController> pumpApp(
 
 /// 不经 [VeriFinApp]、直接 pump 单页/单组件的测试用：固定中文并带上
 /// 本地化代理的 MaterialApp（页面里的 `AppLocalizations.of` 才能解析）。
-Widget zhMaterialApp({required Widget home, ThemeData? theme}) {
-  return _LocalizedTestApp(home: home, theme: theme);
+Widget zhMaterialApp({
+  required Widget home,
+  ThemeData? theme,
+  bool showDebugBanner = true,
+}) {
+  // 交付截图可关闭开发角标，普通测试沿用原来的显示行为。
+  return _LocalizedTestApp(
+    home: home,
+    theme: theme,
+    showDebugBanner: showDebugBanner,
+  );
 }
 
 class _LocalizedTestApp extends StatefulWidget {
-  const _LocalizedTestApp({required this.home, this.theme});
+  const _LocalizedTestApp({
+    required this.home,
+    this.theme,
+    required this.showDebugBanner,
+  });
+  final bool showDebugBanner;
 
   final Widget home;
   final ThemeData? theme;
@@ -91,6 +105,7 @@ class _LocalizedTestAppState extends State<_LocalizedTestApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      debugShowCheckedModeBanner: widget.showDebugBanner,
       locale: const Locale('zh'),
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: AppLocalizations.localizationsDelegates,

@@ -9,6 +9,7 @@ import 'app/backup/backup_coordinator.dart';
 import 'app/feedback.dart';
 import 'app/home_widget_service.dart';
 import 'app/investments/production_market_quotes.dart';
+import 'app/investments/tiger_sync.dart';
 import 'app/l10n_outside_context.dart';
 import 'app/logging/app_logger.dart';
 import 'app/models.dart';
@@ -61,6 +62,11 @@ Future<void> main() async {
             logger: logger,
             // 固定接入已支持的公开来源；构造不联网，仍须在参考行情页主动开启。
             marketQuoteClient: buildProductionMarketQuoteClient(),
+            tigerBroker: TigerBrokerSync(
+              logger: logger,
+              devicePreferences: store,
+              wipe: AppSecurityBridge.clearTigerVault,
+            ),
             // 语言偏好为「跟随系统」时，首启动播种的默认数据（账本/分类/简介）按系统语言选文案。
             systemIsEnglish:
                 PlatformDispatcher.instance.locale.languageCode.toLowerCase() !=

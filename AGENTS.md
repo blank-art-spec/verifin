@@ -17,6 +17,8 @@ v1.16.0 发布说明：CI Android 两渠道显式带 `--dart-define=UNIFIED_DESI
 
 ### 文档阅读路线
 
+- 投资账本的老虎证券账户连接见 [只读授权与对账](docs/dev/tiger-broker.md)。账户授权只请求 `api.account:read`，同一证券主账户的币种共享绑定；刷新结果属于设备密库，只有显式确认的期初进入权威账目。
+
 - `docs/dev/architecture.md`：架构与源码导航。`CLAUDE.md` 仅链接本文件，不维护第二份规范。
 - `docs/dev/components.md`：组件、弹窗、格式化与纯函数注册表；写相关代码前必读。根导航（停靠底栏）的当前约定见其中 `VeriRootNavigation` 条目，底栏绘制组件的抄写修复记录见 `VeriBottomBar` 条目。`docs/dev/liquid-glass-navigation.md` 已是历史留档（浮动胶囊与拖动状态机已废弃）。
 - `docs/ui-guidelines.md`：页面骨架、交互、图表和视觉规范。

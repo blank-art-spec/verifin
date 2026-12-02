@@ -9,6 +9,153 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get tigerTitle => '老虎证券';
+
+  @override
+  String get tigerConnect => '连接老虎证券';
+
+  @override
+  String get tigerLinkExisting => '绑定已有证券账户';
+
+  @override
+  String get tigerNew => '新建老虎证券账户';
+
+  @override
+  String get tigerAuthorization => '账户授权';
+
+  @override
+  String get tigerConsent =>
+      '在老虎官方页面选择资金账号，只授予账户查询权限。授权和账户快照加密保存在本机，最长 15 天后需要重新授权。';
+
+  @override
+  String get tigerBrowserDone => '请返回 Veri Fin 继续。';
+
+  @override
+  String get tigerSelect => '选择资金账号';
+
+  @override
+  String get tigerEmptyAccounts => '本次授权中没有可查询的资金账号。';
+
+  @override
+  String get tigerReadOnly => '只读连接';
+
+  @override
+  String get tigerOffline => '最近成功获取';
+
+  @override
+  String get tigerRefresh => '立即刷新';
+
+  @override
+  String get tigerReconnect => '重新授权';
+
+  @override
+  String get tigerDisconnect => '断开连接';
+
+  @override
+  String get tigerDisconnectHint =>
+      '删除此主账户在本机的授权和券商快照。已确认的期初和本地交易会保留。你也可以在老虎开发者中心撤销授权。';
+
+  @override
+  String get tigerAssets => '证券账户资产';
+
+  @override
+  String get tigerNet => '净清算值';
+
+  @override
+  String get tigerPositions => '股票与期权对账';
+
+  @override
+  String get tigerBrokerQty => '券商数量';
+
+  @override
+  String get tigerLocalQty => '账本数量';
+
+  @override
+  String get tigerDifference => '数量差额';
+
+  @override
+  String get tigerAverage => '券商平均成本';
+
+  @override
+  String get tigerValue => '券商市值';
+
+  @override
+  String get tigerPnl => '未实现盈亏';
+
+  @override
+  String get tigerNoPositions => '本次查询没有股票或期权持仓。';
+
+  @override
+  String get tigerNoData => '未提供';
+
+  @override
+  String get tigerOpening => '确认建立期初';
+
+  @override
+  String get tigerOpeningTitle => '预览期初';
+
+  @override
+  String get tigerOpeningIntro =>
+      '核对下方所选币种的现金和全部股票、期权。确认后将它们作为该币种账户的期初，融资现金和空头按原方向保留。';
+
+  @override
+  String get tigerOpeningBlocked => '这个币种缺少可用现金、价格或合约资料，无法完整建立期初。你仍可绑定现有账户对账。';
+
+  @override
+  String get tigerNeedsParent => '请先为已有证券账户启用多币种主账户，再为其他币种建立期初。';
+
+  @override
+  String get tigerOpeningConfirm => '将当前显示的现金及持仓写入新账户？之后的刷新只用于对账。';
+
+  @override
+  String get tigerChooseCurrency => '查看币种';
+
+  @override
+  String get tigerLocalCash => '账本现金';
+
+  @override
+  String get tigerCashDifference => '现金差额';
+
+  @override
+  String get tigerFailed => '暂时无法取得券商数据，请稍后重试。最近成功的结果仍可查看。';
+
+  @override
+  String get tigerAuthError => '授权未完成，请返回应用后重新连接。';
+
+  @override
+  String get tigerScopeError => '请重新授权，仅选择账户查询权限。';
+
+  @override
+  String get tigerExpired => '授权已到期或已撤销，请重新授权。';
+
+  @override
+  String get tigerStoreError => '无法读写本机加密存储，请重试。';
+
+  @override
+  String get tigerDuplicate => '这个资金账号已绑定到其他证券主账户，或与原绑定不一致。';
+
+  @override
+  String get tigerStage => '期初预览';
+
+  @override
+  String get tigerLocalOnly => '仅账本有记录';
+
+  @override
+  String get tigerLedgerHint => '刷新只更新券商快照。数量差额按券商减账本计算。';
+
+  @override
+  String get tigerWaiting => '正在等待授权或查询账户…';
+
+  @override
+  String get tigerSelectLocal => '选择要绑定的本地证券账户';
+
+  @override
+  String get tigerStorageRetry => '重试读取密库';
+
+  @override
+  String get tigerOpeningSaved => '期初已保存';
+
+  @override
   String get accountEntryReminderTitle => '账户记账提醒';
 
   @override

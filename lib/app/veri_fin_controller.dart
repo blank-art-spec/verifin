@@ -24,6 +24,7 @@ import 'credit_hierarchy.dart';
 import 'statistics_currency.dart';
 import 'frankfurter_client.dart';
 import 'investments/investment_decimal.dart';
+import 'investments/tiger_sync.dart';
 import 'investments/investment_validation_issue.dart';
 import 'investments/investment_opening_draft.dart';
 import 'investments/stock_projection.dart';
@@ -218,6 +219,7 @@ class VeriFinController extends ChangeNotifier
     MarketQuoteClient marketQuoteClient = const MarketQuoteClient(),
     SecuritySearchClient? securitySearchClient,
     FundSecuritySearchClient? fundSecuritySearchClient,
+    this.tigerBroker,
     bool systemIsEnglish = false,
     // ignore: prefer_initializing_formals
   }) : _systemIsEnglish = systemIsEnglish,
@@ -246,6 +248,7 @@ class VeriFinController extends ChangeNotifier
   /// [workdayCalendarClient] 允许测试注入公开日历响应；创建阶段只读缓存，不自动联网。
   /// [securitySearchClient] 允许测试注入证券身份响应；仅用户点击搜索时查询，不自动联网。
   /// [fundSecuritySearchClient] 注入基金资料查询客户端；结果不写账目、不启用净值刷新。
+  /// [tigerBroker] 在读取本地账户后恢复设备密库，仅在用户授权后查询券商数据。
   static Future<VeriFinController> create(
     LocalKeyValueStore store, {
     required LedgerRepository repository,
@@ -255,6 +258,7 @@ class VeriFinController extends ChangeNotifier
     MarketQuoteClient marketQuoteClient = const MarketQuoteClient(),
     SecuritySearchClient? securitySearchClient,
     FundSecuritySearchClient? fundSecuritySearchClient,
+    TigerBrokerSync? tigerBroker,
   }) async {
     final controller = VeriFinController._(
       store,
@@ -264,6 +268,7 @@ class VeriFinController extends ChangeNotifier
       marketQuoteClient: marketQuoteClient,
       securitySearchClient: securitySearchClient,
       fundSecuritySearchClient: fundSecuritySearchClient,
+      tigerBroker: tigerBroker,
       systemIsEnglish: systemIsEnglish,
     );
     await controller._loadFromRepository();
@@ -276,6 +281,7 @@ class VeriFinController extends ChangeNotifier
     // SQLite 全部实体载入后才过滤设备提醒，避免把加载中的暂时空集合当成删除。
     controller._pruneAccountEntryReminderReferences();
     controller._pruneRepaymentReminderOverrides();
+    await tigerBroker?.restore(controller.tigerOwners());
     return controller;
   }
 
@@ -293,6 +299,10 @@ class VeriFinController extends ChangeNotifier
   final MarketQuoteClient _marketQuoteClient;
   final SecuritySearchClient _securitySearchClient;
   final FundSecuritySearchClient _fundSecuritySearchClient;
+
+  /// 正式入口注入设备密库；测试可以注入内存读写及只读客户端。
+  @override
+  final TigerBrokerSync? tigerBroker;
 
   /// 主动查询 [query] 的公开身份，保留实际份额币种供页面与 [currencyCode] 核对。
   /// [market] 由用户选择；查询不按市场或账户币种隐藏候选，不发送账户或金额。
@@ -348,6 +358,7 @@ class VeriFinController extends ChangeNotifier
   void dispose() {
     _controllerDisposed = true;
     _investmentQuoteSync?.dispose();
+    tigerBroker?.dispose();
     themePreferenceListenable.dispose();
     localePreferenceListenable.dispose();
     aiCapabilityListenable.dispose();

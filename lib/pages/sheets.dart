@@ -1252,6 +1252,7 @@ const Account _accountPickerAllSentinel = Account(
 /// [showCreditChildren] 仅在父账户模式下生效，供「入账账户」次级入口同时展示
 /// 自动匹配的父账户与具体币种子账户；普通记账无需开启，转账保持默认的具体账户模式。
 /// [parentHint] 可覆盖父行说明，例如统计筛选显示合并全部币种；默认沿用记账自动匹配说明。
+/// [footerBuilder] 在账户列表末尾添加入口，可使用弹层自己的 context 关闭后再导航。
 Future<Account?> showAccountPickerSheet({
   required BuildContext context,
   required String title,
@@ -1264,6 +1265,7 @@ Future<Account?> showAccountPickerSheet({
   bool includeCreditParents = false,
   bool showCreditChildren = false,
   String? parentHint,
+  WidgetBuilder? footerBuilder,
 }) {
   return _showVeriModalSheet<Account>(
     context: context,
@@ -1407,7 +1409,15 @@ Future<Account?> showAccountPickerSheet({
                   ),
                 ),
                 const SizedBox(height: 10),
-                Flexible(child: ListView(shrinkWrap: true, children: children)),
+                Flexible(
+                  child: ListView(
+                    shrinkWrap: true,
+                    children: [
+                      ...children,
+                      if (footerBuilder != null) footerBuilder(context),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),

@@ -25,6 +25,7 @@ import '../l10n/app_localizations.dart';
 import 'sheets.dart';
 import 'account_navigation.dart';
 import 'currency_rates_page.dart';
+import 'tiger_broker_page.dart';
 
 part 'account_group_pages.dart';
 part 'add_account_page.dart';

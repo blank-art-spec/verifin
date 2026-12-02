@@ -1,5 +1,9 @@
 # 组件清单（Component Registry）
 
+- `openTigerBroker(context:, bookId:, accountId:)` 与 `TigerBrokerPage` 共用同一套开户预览、绑定、刷新及对账视图。入口在投资账户选择器、新建账户和证券详情。[行为说明](tiger-broker.md)
+- 券商设备抓取时间使用 `formatQuoteTime(compact: true, showZone: false)` 显示本地日期与时间，外部行情来源时间沿用默认时区名。
+- `showAccountPickerSheet(footerBuilder:)` 可在账户选项末尾添加操作，回调使用弹层 context 关闭后再导航。省略时沿用原有账户选择行为。
+
 2026-11-09 公开参考行情：
 
 | 组件或函数 | 位置与约定 |

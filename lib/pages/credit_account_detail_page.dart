@@ -9,6 +9,7 @@ import '../l10n/app_localizations.dart';
 import 'account_navigation.dart';
 import 'credit_account_editor_page.dart';
 import 'credit_repayment_page.dart';
+import 'tiger_broker_page.dart';
 import 'entry_detail_page.dart';
 import 'transaction_detail_page.dart';
 import 'sheets.dart';
@@ -103,6 +104,18 @@ class _CreditAccountDetailPageState extends State<CreditAccountDetailPage> {
                 ),
                 showBack: true,
                 actions: [
+                  if (c.activeBook.bookType == LedgerBookType.investment &&
+                      children.isNotEmpty &&
+                      children.first.type.supportsSecurities)
+                    HeaderAction(
+                      icon: Icons.link,
+                      tooltip: l.tigerTitle,
+                      onPressed: () => openTigerBroker(
+                        context: context,
+                        bookId: c.activeBook.id,
+                        accountId: children.first.id,
+                      ),
+                    ),
                   HeaderAction(
                     icon: Icons.add,
                     tooltip: l.creditAddCurrencyChild,

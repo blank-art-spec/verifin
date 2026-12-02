@@ -19,6 +19,7 @@ import 'investment_page.dart';
 import 'investment_setup_page.dart';
 import 'option_editor_page.dart';
 import 'securities_account_creation.dart';
+import 'tiger_broker_page.dart';
 import 'sheets.dart';
 
 enum _EntryMode { general, investment }
@@ -147,19 +148,63 @@ class _TransactionEntryPageState extends State<TransactionEntryPage> {
   /// 从筛选后的领域选择器选择真实账户；取消只返回，不初始化或写入任何账户。
   Future<void> _chooseAccount(List<Account> accounts) async {
     final controller = VeriFinScope.of(context);
+    var openTiger = false;
     final selected = await showAccountPickerSheet(
       context: context,
       title: AppLocalizations.of(context).entrySelectInvestmentAccount,
       accounts: accounts,
       selectedId: _accountId,
       balanceOf: controller.accountBalance,
+      footerBuilder: controller.activeBook.bookType != LedgerBookType.investment
+          ? null
+          : (sheetContext) => TextButton.icon(
+              key: const Key('tiger-picker-entry'),
+              icon: const Icon(Icons.account_balance_outlined),
+              label: Text(AppLocalizations.of(sheetContext).tigerTitle),
+              onPressed: () {
+                openTiger = true;
+                Navigator.pop(sheetContext);
+              },
+            ),
     );
+    if (mounted && openTiger && controller.activeBook.id == widget.bookId) {
+      await _openTigerAccount();
+      return;
+    }
     if (!mounted ||
         selected == null ||
         controller.activeBook.id != widget.bookId) {
       return;
     }
     setState(() => _accountId = selected.id);
+  }
+
+  /// 再次点击券商时直接打开当前已绑定的账户；仅有一个已连接主体时也可直接对账。
+  /// 返回时若只新增一个可交易的币种账户，选中该账户，保留其他账户尚未提交的交易草稿。
+  Future<void> _openTigerAccount() async {
+    final controller = VeriFinScope.of(context);
+    final before = _eligibleAccounts(controller).map((a) => a.id).toSet();
+    final connected = controller.accounts
+        .where(
+          (a) =>
+              a.type.supportsSecurities &&
+              !a.hidden &&
+              controller.tigerBroker?.binding(controller.tigerOwner(a)) != null,
+        )
+        .toList();
+    final current = connected.where((a) => a.id == _accountId).firstOrNull;
+    final singleOwner =
+        connected.map(controller.tigerOwner).toSet().length == 1;
+    await openTigerBroker(
+      context: context,
+      bookId: widget.bookId,
+      accountId: current?.id ?? (singleOwner ? connected.first.id : null),
+    );
+    if (!mounted || controller.activeBook.id != widget.bookId) return;
+    final created = _eligibleAccounts(
+      controller,
+    ).where((a) => !before.contains(a.id)).toList();
+    if (created.length == 1) setState(() => _accountId = created.single.id);
   }
 
   /// 从现有正式新建流程返回后，只在出现一个候选时自动选择，不猜多个账户的归属。
@@ -321,6 +366,12 @@ class _TransactionEntryPageState extends State<TransactionEntryPage> {
             onPressed: _createAccount,
             child: Text(l.entryCreateSecuritiesAccount),
           ),
+          if (book.bookType == LedgerBookType.investment)
+            OutlinedButton.icon(
+              onPressed: _openTigerAccount,
+              icon: const Icon(Icons.account_balance_outlined),
+              label: Text(l.tigerNew),
+            ),
           if (setupAccounts.isNotEmpty)
             OutlinedButton(
               onPressed: () => _initializeExisting(setupAccounts),
@@ -381,7 +432,11 @@ class _TransactionEntryPageState extends State<TransactionEntryPage> {
                                 ? l.entrySelectInvestmentAccount
                                 : _accountLabel(controller, selected),
                             trailingMaxLines: null,
-                            onTap: _isSaving || accounts.isEmpty
+                            onTap:
+                                _isSaving ||
+                                    (accounts.isEmpty &&
+                                        book.bookType !=
+                                            LedgerBookType.investment)
                                 ? null
                                 : () => _chooseAccount(accounts),
                           ),

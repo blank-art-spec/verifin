@@ -7,10 +7,10 @@ import '../app/veri_fin_controller.dart';
 import '../app/veri_fin_scope.dart';
 import 'app_lock_gate.dart';
 
-/// 将应用前台与解锁状态交给行情协调器；本组件不绘制额外界面。
+/// 将应用前台与解锁状态交给参考行情及独立的券商账户刷新服务。
 /// 必须放在隐私同意、应用锁及引导门卫内部，避免启动时提前访问行情来源。
 class MarketQuoteSessionGate extends StatefulWidget {
-  /// [child] 是正常应用路由树；组件只管理参考行情，不接触通知或后台服务。
+  /// [child] 是正常应用路由树。两个刷新服务各自保存联网授权与刷新间隔。
   const MarketQuoteSessionGate({super.key, required this.child});
 
   final Widget child;
@@ -42,6 +42,7 @@ class _MarketQuoteSessionGateState extends State<MarketQuoteSessionGate>
     super.didChangeDependencies();
     final controller = VeriFinScope.of(context);
     if (!identical(_controller, controller)) {
+      _controller?.tigerBroker?.foreground({});
       _session?.dispose();
       _controller = controller;
       _sync = controller.investmentQuoteSync;
@@ -82,19 +83,20 @@ class _MarketQuoteSessionGateState extends State<MarketQuoteSessionGate>
   void _updateSession() {
     final controller = _controller;
     if (controller == null) return;
+    final active =
+        _foreground &&
+        _unlocked &&
+        controller.privacyConsentAccepted &&
+        controller.onboardingCompleted;
+    controller.tigerBroker?.foreground(
+      active ? controller.tigerOwners(activeOnly: true) : {},
+    );
     final portfolios = <InvestmentPortfolio>[
       for (final account in controller.accounts)
         // 空值感知元素只加入已启用投资的账户，不为普通现金账户创建聚合。
         ?controller.investmentFor(account.id),
     ];
-    _session?.update(
-      active:
-          _foreground &&
-          _unlocked &&
-          controller.privacyConsentAccepted &&
-          controller.onboardingCompleted,
-      portfolios: portfolios,
-    );
+    _session?.update(active: active, portfolios: portfolios);
   }
 
   /// 任何非 resumed 状态立即暂停；恢复后仍等待解锁门卫确认，才重新检查独立冷却。
@@ -111,6 +113,7 @@ class _MarketQuoteSessionGateState extends State<MarketQuoteSessionGate>
   /// 退出应用时释放前台调度和观察者；不会修改已保存的联网授权偏好。
   @override
   void dispose() {
+    _controller?.tigerBroker?.foreground({});
     WidgetsBinding.instance.removeObserver(this);
     _session?.dispose();
     super.dispose();

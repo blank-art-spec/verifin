@@ -12,6 +12,8 @@ class AddAccountPage extends StatefulWidget {
 }
 
 class _AddAccountPageState extends State<AddAccountPage> {
+  /// 券商开户走只读预览流程；持久化的账户类型仍使用具备多币种能力的 investment。
+  static const _tigerChoice = 'tiger-broker';
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _balanceController = TextEditingController();
@@ -114,21 +116,44 @@ class _AddAccountPageState extends State<AddAccountPage> {
                       ),
                       const SizedBox(height: 10),
                       if (!widget.securities)
-                        VeriAnchoredChoice<AccountType>(
+                        VeriAnchoredChoice<String>(
                           key: const Key('add_account_type_choice'),
-                          values: AccountType.values,
-                          selected: _type,
-                          idOf: (value) => 'add_account_type_${value.name}',
-                          labelOf: (value) =>
-                              value.label(AppLocalizations.of(context)),
-                          subtitleOf: (value) => value.capabilityHint(
-                            AppLocalizations.of(context),
-                          ),
-                          onSelected: (value) => setState(() {
-                            // 类型变化后重新选择主体，避免把证券账户挂到银行或信用账户下。
-                            _type = value;
-                            _creditAccountId = null;
-                          }),
+                          values: [
+                            for (final type in AccountType.values) type.name,
+                            if (controller.activeBook.bookType ==
+                                LedgerBookType.investment)
+                              _tigerChoice,
+                          ],
+                          selected: _type.name,
+                          idOf: (value) => 'add_account_type_$value',
+                          labelOf: (value) => value == _tigerChoice
+                              ? AppLocalizations.of(context).tigerTitle
+                              : AccountType.values
+                                    .byName(value)
+                                    .label(AppLocalizations.of(context)),
+                          subtitleOf: (value) => value == _tigerChoice
+                              ? AppLocalizations.of(context).tigerReadOnly
+                              : AccountType.values
+                                    .byName(value)
+                                    .capabilityHint(
+                                      AppLocalizations.of(context),
+                                    ),
+                          onSelected: (value) {
+                            if (value == _tigerChoice) {
+                              unawaited(
+                                openTigerBroker(
+                                  context: context,
+                                  bookId: controller.activeBook.id,
+                                ),
+                              );
+                              return;
+                            }
+                            setState(() {
+                              // 类型变化后重新选择主体，避免把证券账户挂到银行或信用账户下。
+                              _type = AccountType.values.byName(value);
+                              _creditAccountId = null;
+                            });
+                          },
                           semanticLabel: AppLocalizations.of(
                             context,
                           ).accountTypePickerTitle,
@@ -142,6 +167,18 @@ class _AddAccountPageState extends State<AddAccountPage> {
                           ),
                         ),
                       const SizedBox(height: 10),
+                      if (widget.securities &&
+                          controller.activeBook.bookType ==
+                              LedgerBookType.investment)
+                        SettingsRow(
+                          icon: Icons.account_balance_outlined,
+                          title: AppLocalizations.of(context).tigerTitle,
+                          trailing: AppLocalizations.of(context).tigerConnect,
+                          onTap: () => openTigerBroker(
+                            context: context,
+                            bookId: controller.activeBook.id,
+                          ),
+                        ),
                       TextFormField(
                         controller: _nameController,
                         decoration: InputDecoration(

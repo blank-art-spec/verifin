@@ -8,12 +8,14 @@ import 'package:intl/intl.dart';
 /// [compact] 供持仓卡等次级信息区使用带年份的本地化短日期，不显示冗长星期；
 /// 默认 false 保持其他页面的完整日期。两种模式均保留原时刻、设备时区及时间精度。
 /// [dateOnly] 为来源仅有净值日期时使用；保留传入年月日，不转换设备时区、不显示时刻。
+/// [showZone] 控制本机时区名的显示。券商账户的最近获取时刻来自设备，可省略时区名。
 String formatQuoteTime(
   BuildContext context,
   DateTime time, {
   bool includeSeconds = false,
   bool compact = false,
   bool dateOnly = false,
+  bool showZone = true,
 }) {
   final material = MaterialLocalizations.of(context);
   final locale = Localizations.localeOf(context).toString();
@@ -30,5 +32,7 @@ String formatQuoteTime(
   final formatted = includeSeconds
       ? DateFormat.jms(locale).format(local)
       : material.formatTimeOfDay(TimeOfDay.fromDateTime(local));
-  return '$date $formatted ${local.timeZoneName}';
+  return showZone
+      ? '$date $formatted ${local.timeZoneName}'
+      : '$date $formatted';
 }

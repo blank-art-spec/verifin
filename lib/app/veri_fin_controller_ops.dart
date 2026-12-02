@@ -5914,10 +5914,12 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
     return true;
   }
 
+  /// 切换到 [bookId] 指定的账本。先暂停旧账本的券商查询，新账本由解锁后的前台门卫恢复。
   void switchLedgerBook(String bookId) {
     if (!_ledgerBooks.any((book) => book.id == bookId)) {
       return;
     }
+    if (_activeBookId != bookId) tigerBroker?.foreground({});
     _activeBookId = bookId;
     _store.write(_activeBookKey, _activeBookId);
     notifyListeners();
@@ -7921,6 +7923,7 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
   }
 
   void resetAllData() {
+    tigerBroker?.clear();
     _notificationCaptureLogResetGeneration++;
     // 行情是设备派生缓存，初始化立即使在途响应失效；不把旧缓存带入新账户。
     // 即使本次启动尚未打开行情页，也要清除上次启动留在设备上的缓存。
@@ -8459,6 +8462,7 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
       statements: nextBillingStatements,
     );
     if (dryRun) return preview;
+    tigerBroker?.clear();
     // 真实恢复才清理缓存，预览仍保持零写入；本机授权偏好不从备份覆盖。
     // 延迟创建的同步器也可能尚有磁盘缓存，真实恢复必须覆盖这条冷启动路径。
     unawaited(investmentQuoteSync.clearCache());

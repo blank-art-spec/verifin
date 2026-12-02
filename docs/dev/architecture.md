@@ -1,5 +1,7 @@
 # 架构导览
 
+投资账本的券商连接由 `TigerBrokerSync` 管理，账户、授权和快照共用 Android Keystore 密库。根级前台与解锁门卫传入当前账本的证券主账户；确认建立期初时复用原有证券开户事务。[老虎证券连接](tiger-broker.md)
+
 2026-11-08：基金身份查询通过 `FundSecuritySearchClient` 按裸 ISIN 读取老虎社区跨公司
 公开目录，既有招商及惠理官网仅作补充；不按基金公司、代码前缀、所选市场或账户币种
 提前过滤。`FundIdentityCandidate` 独立保存原名、ISIN、份额类别、币种和来源，页面展示

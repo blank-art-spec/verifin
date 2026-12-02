@@ -69,6 +69,33 @@ class MainActivity : FlutterFragmentActivity() {
         channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL_NAME)
         channel?.setMethodCallHandler { call, result ->
             when (call.method) {
+                "readTigerVault", "writeTigerVault", "clearTigerVault" -> {
+                    // 密钥库和文件操作移出 UI 线程；Dart 端逐次等待原子提交。
+                    Thread {
+                        try {
+                            val value = when (call.method) {
+                                "readTigerVault" -> TigerAccountVault.read(this)
+                                "clearTigerVault" -> { TigerAccountVault.clear(this); null }
+                                else -> { TigerAccountVault.write(this, requireNotNull(call.argument<String>("value"))); null }
+                            }
+                            runOnUiThread { result.success(value) }
+                        } catch (error: Exception) {
+                            runOnUiThread { result.error("TIGER_STORAGE", "无法读写本机券商密库", null) }
+                        }
+                    }.start()
+                }
+                "openTigerAuthorization" -> {
+                    try {
+                        val uri = android.net.Uri.parse(requireNotNull(call.argument<String>("url")))
+                        require(uri.scheme == "https" && uri.host == "openapi-oauth2.tigerfintech.com"
+                            && uri.path == "/oauth2/authorize" && uri.userInfo == null && uri.port == -1)
+                        startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri)
+                            .addCategory(android.content.Intent.CATEGORY_BROWSABLE))
+                        result.success(null)
+                    } catch (error: Exception) {
+                        result.error("TIGER_BROWSER", "无法打开老虎证券授权页", null)
+                    }
+                }
                 "getAccountReminderDeliveryStatus", "openAccountReminderSettings" -> {
                     try {
                         if (call.method == "getAccountReminderDeliveryStatus") {

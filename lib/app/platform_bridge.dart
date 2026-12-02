@@ -75,6 +75,22 @@ void _ensureInboundDispatcher() {
 class AppSecurityBridge {
   AppSecurityBridge._();
 
+  /// 读取 Android Keystore 保护的账户连接与快照；原生读取失败由账户页反馈。
+  static Future<String?> readTigerVault() =>
+      _channel.invokeMethod<String>('readTigerVault');
+
+  /// 重置或恢复账本时直接删除密文和原生密钥，旧密库无法解密时也能完成清理。
+  static Future<void> clearTigerVault() =>
+      _channel.invokeMethod<void>('clearTigerVault');
+
+  /// 将 [value] 原子写入本机密库，成功后调用方才发布新状态。
+  static Future<void> writeTigerVault(String value) =>
+      _channel.invokeMethod<void>('writeTigerVault', {'value': value});
+
+  /// 打开系统浏览器中的官方 [url]，原生层再次校验协议、主机与路径。
+  static Future<void> openTigerAuthorization(Uri url) => _channel
+      .invokeMethod<void>('openTigerAuthorization', {'url': url.toString()});
+
   /// 开关 FLAG_SECURE：开启后应用内容不可截屏/录屏、且从最近任务缩略图中隐藏。
   /// 启用应用锁时打开，保护账户余额等敏感信息。非 Android 平台静默忽略。
   static Future<void> setSecureFlag(bool secure) async {

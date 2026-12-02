@@ -9,6 +9,163 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get tigerTitle => 'Tiger Brokers';
+
+  @override
+  String get tigerConnect => 'Connect Tiger Brokers';
+
+  @override
+  String get tigerLinkExisting => 'Link an existing account';
+
+  @override
+  String get tigerNew => 'Create a Tiger Brokers account';
+
+  @override
+  String get tigerAuthorization => 'Account access';
+
+  @override
+  String get tigerConsent =>
+      'Choose a brokerage account on Tiger’s website and grant account read access only. Credentials and snapshots are encrypted on this device. Reauthorize after at most 15 days.';
+
+  @override
+  String get tigerBrowserDone => 'Return to Veri Fin to continue.';
+
+  @override
+  String get tigerSelect => 'Choose a brokerage account';
+
+  @override
+  String get tigerEmptyAccounts =>
+      'No brokerage accounts are available under this authorization.';
+
+  @override
+  String get tigerReadOnly => 'Read-only connection';
+
+  @override
+  String get tigerOffline => 'Last successful update';
+
+  @override
+  String get tigerRefresh => 'Refresh now';
+
+  @override
+  String get tigerReconnect => 'Reauthorize';
+
+  @override
+  String get tigerDisconnect => 'Disconnect';
+
+  @override
+  String get tigerDisconnectHint =>
+      'Remove this connection and its broker snapshot from this device. Confirmed opening balances and local transactions are kept. You can also revoke access in Tiger’s developer center.';
+
+  @override
+  String get tigerAssets => 'Brokerage assets';
+
+  @override
+  String get tigerNet => 'Net liquidation value';
+
+  @override
+  String get tigerPositions => 'Stock and option reconciliation';
+
+  @override
+  String get tigerBrokerQty => 'Broker quantity';
+
+  @override
+  String get tigerLocalQty => 'Ledger quantity';
+
+  @override
+  String get tigerDifference => 'Quantity difference';
+
+  @override
+  String get tigerAverage => 'Broker average cost';
+
+  @override
+  String get tigerValue => 'Broker market value';
+
+  @override
+  String get tigerPnl => 'Unrealized P&L';
+
+  @override
+  String get tigerNoPositions => 'No stock or option positions in this update.';
+
+  @override
+  String get tigerNoData => 'Unavailable';
+
+  @override
+  String get tigerOpening => 'Confirm opening balances';
+
+  @override
+  String get tigerOpeningTitle => 'Preview opening balances';
+
+  @override
+  String get tigerOpeningIntro =>
+      'Review the cash and all stock and option positions in this currency. Confirmation creates opening balances, preserving negative cash and short positions.';
+
+  @override
+  String get tigerOpeningBlocked =>
+      'Complete opening balances require supported cash, prices and contract details. You can still link an existing account for reconciliation.';
+
+  @override
+  String get tigerNeedsParent =>
+      'Enable a multi-currency parent for the existing brokerage account before setting up opening balances in another currency.';
+
+  @override
+  String get tigerOpeningConfirm =>
+      'Save the displayed cash and positions as the opening balances of this account? Subsequent refreshes are for reconciliation.';
+
+  @override
+  String get tigerChooseCurrency => 'Currency';
+
+  @override
+  String get tigerLocalCash => 'Ledger cash';
+
+  @override
+  String get tigerCashDifference => 'Cash difference';
+
+  @override
+  String get tigerFailed =>
+      'Could not update broker data. Try again later. The last successful result remains available.';
+
+  @override
+  String get tigerAuthError =>
+      'Authorization was not completed. Return to the app and reconnect.';
+
+  @override
+  String get tigerScopeError => 'Reauthorize with account read access only.';
+
+  @override
+  String get tigerExpired =>
+      'Access expired or was revoked. Please reauthorize.';
+
+  @override
+  String get tigerStoreError =>
+      'Could not read or save the encrypted device data. Please retry.';
+
+  @override
+  String get tigerDuplicate =>
+      'This brokerage account is already linked elsewhere or differs from the existing connection.';
+
+  @override
+  String get tigerStage => 'Opening preview';
+
+  @override
+  String get tigerLocalOnly => 'Ledger only';
+
+  @override
+  String get tigerLedgerHint =>
+      'Refreshing updates the broker snapshot. The difference is broker quantity minus ledger quantity.';
+
+  @override
+  String get tigerWaiting => 'Waiting for authorization or account data…';
+
+  @override
+  String get tigerSelectLocal => 'Choose a local brokerage account';
+
+  @override
+  String get tigerStorageRetry => 'Retry encrypted storage';
+
+  @override
+  String get tigerOpeningSaved => 'Opening balances saved';
+
+  @override
   String get accountEntryReminderTitle => 'Account entry reminder';
 
   @override

@@ -3,6 +3,29 @@ part of 'veri_fin_controller.dart';
 /// 控制器的「状态与持久化」层：集中所有内存字段、KV/SQLite 载入与落库、
 /// 以及少量被载入流程调用的基础方法。领域操作在 [_ControllerOps]。
 mixin _ControllerState on ChangeNotifier {
+  TigerBrokerSync? get tigerBroker;
+
+  /// 将实际币种账户归入其所属证券主账户；独立旧账户保留自己的身份。
+  String tigerOwner(Account account) => TigerBrokerSync.owner(
+    account.bookId,
+    account.creditAccountId ?? account.id,
+  );
+
+  /// [activeOnly] 仅选择当前投资账本的可见账户，供前台调度；清理时使用全部有效主体。
+  Set<String> tigerOwners({bool activeOnly = false}) => {
+    for (final account in _accounts)
+      if (account.type.supportsSecurities &&
+          (!activeOnly ||
+              (account.bookId == _activeBookId &&
+                  !account.hidden &&
+                  _ledgerBooks.any(
+                    (b) =>
+                        b.id == account.bookId &&
+                        b.bookType == LedgerBookType.investment,
+                  ))))
+        tigerOwner(account),
+  };
+
   /// Controller 已进入 dispose 的标记。备份恢复等异步自愈任务结束时需先检查，
   /// 避免测试或应用退出后再调用 notifyListeners。
   bool _controllerDisposed = false;
@@ -154,6 +177,7 @@ mixin _ControllerState on ChangeNotifier {
       ),
     );
     _investmentQuoteSync?.reconcile(_investmentPortfolios);
+    tigerBroker?.updateOwners(tigerOwners());
     _statisticsProjection = null;
     _entriesView = null;
     _captureEventsView = null;

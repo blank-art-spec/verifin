@@ -25,6 +25,7 @@ import 'sheets.dart';
 import 'option_editor_page.dart';
 import 'market_quotes_page.dart';
 import 'investment_history_page.dart';
+import 'tiger_broker_page.dart';
 import 'investment_setup_page.dart';
 import 'fund_entry_page.dart';
 import 'account_information_section.dart';
@@ -311,6 +312,17 @@ class _InvestmentPageState extends State<InvestmentPage> {
                 ],
               ),
               const SizedBox(height: 10),
+              if (c.activeBook.bookType == LedgerBookType.investment)
+                SettingsRow(
+                  icon: Icons.account_balance_outlined,
+                  title: l.tigerTitle,
+                  trailing: l.tigerAuthorization,
+                  onTap: () => openTigerBroker(
+                    context: context,
+                    bookId: account.bookId,
+                    accountId: account.id,
+                  ),
+                ),
               if (portfolio == null) ...[
                 VeriCard(
                   child: Column(
