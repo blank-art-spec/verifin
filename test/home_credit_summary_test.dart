@@ -61,16 +61,11 @@ void _expectSummaryAmounts(
   );
   expect(primary, findsOneWidget);
   expect(secondary, findsOneWidget);
-  // 首排的金额要与同一账户名称等大，次排的欠款金额仍沿用正文样式。
+  // 首排净消费与账户名称等大。
   final nameText = find.descendant(of: row, matching: find.text(name));
   expect(
     _renderedFontSize(tester, primary),
     _renderedFontSize(tester, nameText),
-  );
-  final textTheme = Theme.of(tester.element(primary)).textTheme;
-  expect(
-    tester.widget<Text>(secondary).style?.fontSize,
-    textTheme.bodyMedium!.fontSize,
   );
   expect(
     tester.widget<Text>(primary).semanticsLabel,
@@ -81,6 +76,11 @@ void _expectSummaryAmounts(
     matching: find.textContaining(status),
   );
   expect(statusText, findsOneWidget);
+  // 次排金额与本行实际显示的到期说明或欠款标签等大，随系统字号同步缩放。
+  expect(
+    _renderedFontSize(tester, secondary),
+    _renderedFontSize(tester, statusText),
+  );
   expect(tester.getRect(nameText).overlaps(tester.getRect(primary)), isFalse);
   expect(
     tester.getBottomRight(primary).dy,

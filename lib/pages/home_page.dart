@@ -409,7 +409,8 @@ class _HomeCreditAccountsPanelState extends State<_HomeCreditAccountsPanel> {
     );
   }
 
-  /// 在 [item] 的卡名右侧以相同字号显示本账期净消费，次行保留待还或欠款及其说明。
+  /// 显示 [item] 的账期摘要。首行净消费与卡名同字号。
+  /// 次行金额与待还或欠款说明同字号，并在有已出账待还时附上到期日。
   ///
   /// 两项金额共用控制器算好的账期快照和展示币种。提前还款会降低欠款，
   /// 但不会减少净消费；缺少账期规则或汇率时只说明原因，避免把未知金额显示为零。
@@ -473,7 +474,8 @@ class _HomeCreditAccountsPanelState extends State<_HomeCreditAccountsPanel> {
                         : snapshot.currentCycleDebt,
                     item.account.currencyCode,
                   ),
-                  valueStyle: theme.textTheme.bodyMedium!.copyWith(
+                  valueStyle: captionStyle.copyWith(
+                    color: theme.colorScheme.onSurface,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
