@@ -703,7 +703,7 @@ class _TigerBrokerPageState extends State<TigerBrokerPage>
   }
 
   /// 构建当前币种的核对视图。[binding] 提供券商快照，[child] 对应本币种的账本账户。
-  /// 顶部固定币种入口，持仓可独立滚动；只有可以建立期初的币种才显示底部确认区。
+  /// 顶部固定币种入口，持仓可独立滚动；期初预览保留确认按钮，数据不全时禁用。
   Widget _buildReview(
     VeriFinController c,
     TigerBrokerSync sync,
@@ -732,15 +732,36 @@ class _TigerBrokerPageState extends State<TigerBrokerPage>
     final difference = remote == null || local == null
         ? null
         : InvestmentDecimal.parse(remote) - InvestmentDecimal.parse(local);
+    final differenceText = difference == null
+        ? l.tigerNoData
+        : formatSignedUserMoney(
+            difference.toDouble(),
+            currency,
+            forceUnit: true,
+          );
     final needsParent =
         child == null && anchor != null && anchor.creditAccountId == null;
     final canOpen = opening && !needsParent && _opening(snap, currency) != null;
+    final openingHint = needsParent
+        ? l.tigerNeedsParent
+        : !canOpen
+        ? l.tigerOpeningBlocked
+        : l.tigerOpeningIntro;
+    // 横屏的安全区或放大的字体会使较长的解释占满页脚。空间紧张时将说明放在
+    // 可滚动内容内，让确认按钮保留触摸区域，也让无法建立期初的原因可以读完。
+    final size = MediaQuery.sizeOf(context);
+    final scaler = MediaQuery.textScalerOf(context);
+    final shortOpening =
+        opening &&
+        (size.height - MediaQuery.paddingOf(context).vertical <
+                scaler.scale(440) ||
+            (scaler.scale(16) >= 24 && size.width < scaler.scale(280)));
     final subtitle =
         '${anchor?.name ?? l.tigerTitle} · ${binding.account.masked}';
     final positions = snap.positions
         .where((p) => p.currency == currency)
         .toList();
-    final rows = _positionRows(c, opening ? null : child, positions, l);
+    final rows = _positionRows(c, child, positions, l, opening: opening);
     return Scaffold(
       body: SafeArea(
         child: VeriPage(
@@ -790,26 +811,17 @@ class _TigerBrokerPageState extends State<TigerBrokerPage>
                         updatedAt: updatedAt,
                         cash: _money(remote, currency, l),
                         positionCount: positions.length,
+                        ledgerCash: child == null
+                            ? null
+                            : _money(local, currency, l),
+                        difference: child == null ? null : differenceText,
                       )
                     else
                       TigerReviewSummary.reconciliation(
                         updatedAt: updatedAt,
-                        brokerCashLabel: l.tigerBrokerCash,
                         brokerCash: _money(remote, currency, l),
                         ledgerCash: _money(local, currency, l),
-                        difference: difference == null
-                            ? l.tigerNoData
-                            : formatSignedUserMoney(
-                                difference.toDouble(),
-                                currency,
-                                forceUnit: true,
-                              ),
-                      ),
-                    if (opening && child != null)
-                      DetailInfoRow(
-                        label: l.tigerLocalCash,
-                        value: _money(local, currency, l),
-                        inline: true,
+                        difference: differenceText,
                       ),
                     const SizedBox(height: 20),
                     SectionTitle(title: l.investPositions),
@@ -817,6 +829,7 @@ class _TigerBrokerPageState extends State<TigerBrokerPage>
                     ...rows.expand((row) => [row, const SizedBox(height: 8)]),
                     if (!opening) InvestmentHint(l.tigerLedgerHint),
                     if (error != null) InvestmentHint(_errorLabel(l, error)),
+                    if (shortOpening) InvestmentHint(openingHint),
                   ],
                 ),
               ),
@@ -826,14 +839,10 @@ class _TigerBrokerPageState extends State<TigerBrokerPage>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      InvestmentHint(
-                        needsParent
-                            ? l.tigerNeedsParent
-                            : !canOpen
-                            ? l.tigerOpeningBlocked
-                            : l.tigerOpeningIntro,
-                      ),
-                      const SizedBox(height: 8),
+                      if (!shortOpening) ...[
+                        InvestmentHint(openingHint),
+                        const SizedBox(height: 8),
+                      ],
                       FilledButton(
                         onPressed: busy || !canOpen
                             ? null
@@ -858,16 +867,19 @@ class _TigerBrokerPageState extends State<TigerBrokerPage>
   }
 
   /// 对照券商和账本的方向数量；仅一边存在也显示，点开证券可核对成本、市值与浮盈。
-  /// [positions] 已按当前币种筛选。期初仅有一项时直接展开，多项时先列出数量便于总览。
+  /// [positions] 已按当前币种筛选。[child] 决定是否有账本可比；
+  /// [opening] 仅控制单项期初默认展开，已有账户也能同时核对数量差额。
   List<Widget> _positionRows(
     VeriFinController c,
     Account? child,
     List<TigerPosition> positions,
-    AppLocalizations l,
-  ) {
+    AppLocalizations l, {
+    required bool opening,
+  }) {
     final local = _localPositions(c, child);
     final rows = <Widget>[];
     final uncertain = <TigerPosition>[];
+    final occurrences = <(String, String, bool?), int>{};
     for (final p in positions) {
       final currency = p.currency;
       final qty = p.quantity;
@@ -878,16 +890,17 @@ class _TigerBrokerPageState extends State<TigerBrokerPage>
           ? null
           : local.remove('${p.identity}:${q.units.isNegative}');
       final balance = found?.quantity ?? InvestmentDecimal.zero;
+      // 仅在同一证券、币种和方向内给重复记录编号。刷新改变其他证券的排列时，
+      // 该证券仍可沿用原来的行与展开状态。
+      final identity = (currency, p.identity, q?.units.isNegative);
+      final occurrence = occurrences[identity] ?? 0;
+      occurrences[identity] = occurrence + 1;
       rows.add(
         TigerPositionRow(
-          key: ValueKey((
-            currency,
-            p.identity,
-            q?.units.isNegative,
-            rows.length,
-          )),
+          key: ValueKey((identity, occurrence)),
           position: p,
-          initiallyExpanded: child == null && positions.length == 1,
+          occurrence: occurrence,
+          initiallyExpanded: opening && positions.length == 1,
           ledgerQuantity: child != null && comparable ? balance : null,
           difference: child != null && comparable ? q - balance : null,
           averageCost: _money(

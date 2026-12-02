@@ -1,7 +1,7 @@
 # 组件清单（Component Registry）
 
 - `openTigerBroker(context:, bookId:, accountId:)` 与 `TigerBrokerPage` 共用同一套开户预览、绑定、刷新及对账视图。入口在投资账户选择器、新建账户和证券详情。[行为说明](tiger-broker.md)
-- `TigerReviewSummary` 展示选中币种的期初现金或双方现金对账；`TigerPositionRow` 展示一份证券的数量和可展开的估值明细。两个组件均接收展示值，币种切换及开户由页面管理。
+- `TigerReviewSummary` 展示选中币种的期初现金或双方现金对账。已有同币种账户的期初摘要同时列出账本余额与现金差额。`TigerPositionRow` 展示一份证券的数量和可展开的估值明细。两个组件均接收展示值，币种切换及开户由页面管理。
 - 券商设备抓取时间使用 `formatQuoteTime(compact: true, showZone: false)` 显示本地日期与时间，外部行情来源时间沿用默认时区名。
 - `showAccountPickerSheet(footerBuilder:)` 可在账户选项末尾添加操作，回调使用弹层 context 关闭后再导航。省略时沿用原有账户选择行为。
 

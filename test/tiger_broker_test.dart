@@ -9,6 +9,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:verifin/app/app_theme.dart';
+import 'package:verifin/app/currency_math.dart';
 import 'package:verifin/app/investments/tiger_account.dart';
 import 'package:verifin/app/investments/tiger_client.dart';
 import 'package:verifin/app/investments/tiger_sync.dart';
@@ -630,6 +631,56 @@ void main() {
     expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox.shrink());
   });
+  testWidgets('已有手工证券账户的期初预览保留现金和数量差额，取消不改账，确认沿用原账户', (t) async {
+    final d = _Device(), c = await d.controller();
+    addTearDown(c.dispose);
+    // 与已建立投资组合的账户分开验证，保留手工录入的现金作为期初前的对账依据。
+    final draft = investmentAccountFixture().copyWith(initialBalance: 4833.50);
+    expect(await c.addAccountDraft(draft), isTrue);
+    final account = c.accounts.singleWhere((a) => a.id == draft.id);
+    final accountCount = c.accounts.length, entryCount = c.entries.length;
+    expect(c.investmentFor(account.id), isNull);
+    await _pump(
+      t,
+      c,
+      TigerBrokerPage(bookId: c.activeBook.id, accountId: account.id),
+    );
+    await _tapVisible(t, find.text('连接老虎证券'));
+    await _tapVisible(t, find.byKey(const Key('tiger-open-review')));
+    expect(find.text('账本现金'), findsOneWidget);
+    expect(find.text('现金差额'), findsOneWidget);
+    expect(
+      find.text(formatSignedUserMoney(-633, 'USD', forceUnit: true)),
+      findsOneWidget,
+    );
+    expect(find.text('数量差额'), findsOneWidget);
+    expect(find.text('+100'), findsOneWidget);
+    await _shot(t, 'opening-existing');
+
+    // 取消二次确认后，现金、持仓、账户数和流水都与授权前相同。
+    final save = find.text('确认建立期初');
+    await _tapVisible(t, save);
+    await _tapVisible(t, find.text('取消').last);
+    expect(c.accountBalance(account), 4833.50);
+    expect(c.investmentFor(account.id), isNull);
+    expect(c.accounts.length, accountCount);
+    expect(c.entries.length, entryCount);
+
+    await _tapVisible(t, save);
+    await _tapVisible(t, save.last);
+    final portfolio = c.investmentFor(account.id)!;
+    expect(portfolio.openingCash, '4200.5');
+    expect(
+      c.investmentProjection(account.id)!.positions.single.quantity.toString(),
+      '100',
+    );
+    expect(portfolio.events, isEmpty);
+    expect(c.accounts.length, accountCount);
+    expect(c.entries.length, entryCount);
+    expect(find.text('立即刷新'), findsOneWidget);
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
   testWidgets('先预览再确认期初，多币种只绑定一次，后续刷新不生成流水', (t) async {
     final d = _Device(), c = await d.controller(existing: true);
     addTearDown(c.dispose);
@@ -768,6 +819,68 @@ void main() {
     expect(find.text('Confirm opening balances').hitTestable(), findsOneWidget);
     expect(find.text('AVGO'), findsNothing);
     expect(d.client.calls, 0);
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+  testWidgets('英文横屏两倍字号可滚动读完缺价原因，禁用的期初确认按钮仍在安全区', (t) async {
+    final d = _Device(), c = await d.controller(), sample = _snapshot();
+    addTearDown(c.dispose);
+    // 有股票数量但缺少最新价格，真实页面必须提示原因，不能写入期初。
+    d.client.pending = Completer<TigerSnapshot>()
+      ..complete(
+        TigerSnapshot(
+          at: sample.at,
+          cash: sample.cash,
+          base: sample.base,
+          net: sample.net,
+          positions: [
+            TigerPosition({
+              ...sample.positions.single.data,
+              'latestPrice': null,
+            }),
+          ],
+        ),
+      );
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(700, 320);
+    t.view.padding = const FakeViewPadding(top: 24, bottom: 24);
+    t.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(t.view.resetDevicePixelRatio);
+    addTearDown(t.view.resetPhysicalSize);
+    addTearDown(t.view.resetPadding);
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    await t.pumpWidget(
+      VeriFinScope(
+        controller: c,
+        child: MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          theme: buildVeriFinTheme(Brightness.dark),
+          home: TigerBrokerPage(bookId: c.activeBook.id),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    await _tapVisible(t, find.text('Connect Tiger Brokers'));
+    expect(t.takeException(), isNull);
+    final reason = find.textContaining('Complete opening balances require');
+    final button = find.widgetWithText(
+      FilledButton,
+      'Confirm opening balances',
+    );
+    expect(t.widget<FilledButton>(button).onPressed, isNull);
+    final buttonRect = t.getRect(button);
+    expect(buttonRect.bottom, lessThanOrEqualTo(320 - 24));
+
+    // 列表中的长说明可以读到最后一行；滚动不会带走底部按钮，也不会绑定账户。
+    final list = find.byType(Scrollable).first;
+    await t.scrollUntilVisible(reason, 150, scrollable: list);
+    await Scrollable.ensureVisible(t.element(reason), alignment: 1);
+    await t.pumpAndSettle();
+    expect(t.getBottomLeft(reason).dy, lessThanOrEqualTo(buttonRect.top));
+    expect(t.getRect(button), buttonRect);
+    expect(d.raw, isNull);
     expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox.shrink());
   });

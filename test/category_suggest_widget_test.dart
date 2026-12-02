@@ -106,6 +106,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 350));
     await tester.pumpAndSettle();
 
+    // 输入备注后分类可能已滚出懒加载范围，先滚回交通分类，再检查它是否真的被选中。
+    await _ensureCategoryVisible(tester, 'transport');
     expect(
       find.byKey(const Key('entry_category_selected_transport')),
       findsOneWidget,

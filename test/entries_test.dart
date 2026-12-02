@@ -620,7 +620,7 @@ void main() {
   testWidgets('merges a category into another via the hierarchical picker', (
     WidgetTester tester,
   ) async {
-    await pumpApp(tester);
+    final controller = await pumpApp(tester);
 
     await tapBottomTab(tester, 3);
     await tester.tap(find.text('分类管理'));
@@ -631,7 +631,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('编辑'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('合并到其他分类'));
+    // 子菜单可滚动，末项即使已构建也可能被裁掉，先让它进入可点击区域。
+    final mergeAction = find.text('合并到其他分类');
+    await tester.ensureVisible(mergeAction);
+    await tester.pumpAndSettle();
+    await tester.tap(mergeAction.hitTestable());
     await tester.pumpAndSettle();
 
     // 选择器为带图标的层级树；选目标「餐饮」。
@@ -644,6 +648,8 @@ void main() {
     // 「交通」已被合并删除。
     expect(find.text('交通'), findsNothing);
     expect(find.text('餐饮'), findsWidgets);
+    expect(controller.categories.where((c) => c.id == 'transport'), isEmpty);
+    expect(controller.categories.where((c) => c.id == 'dining'), hasLength(1));
   });
 
   testWidgets('creates a tag in the tag management page', (

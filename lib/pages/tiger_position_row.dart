@@ -14,6 +14,8 @@ class TigerPositionRow extends StatelessWidget {
   /// 本地账本与快照能可靠匹配时一起传入，缺少对账依据时只显示券商数量。
   /// [averageCost]、[marketValue] 和 [unrealizedPnl] 均由账户页按实际币种格式化。
   /// [initiallyExpanded] 供单项期初预览直接呈现金额，多项持仓可逐一展开。
+  /// [occurrence] 是同币种、同一证券和方向的重复持仓序号，从零开始。
+  /// 它使券商返回的重复行也能分别保存展开状态。
   const TigerPositionRow({
     super.key,
     required this.position,
@@ -23,12 +25,14 @@ class TigerPositionRow extends StatelessWidget {
     this.ledgerQuantity,
     this.difference,
     this.initiallyExpanded = false,
+    this.occurrence = 0,
   }) : assert((ledgerQuantity == null) == (difference == null));
 
   final TigerPosition position;
   final String averageCost, marketValue, unrealizedPnl;
   final InvestmentDecimal? ledgerQuantity, difference;
   final bool initiallyExpanded;
+  final int occurrence;
 
   /// 将证券代码放在名称上方。仅在有额外信息时显示副标题，保留完整期权代码。
   Widget _identity(BuildContext context, AppLocalizations l) {
@@ -230,6 +234,14 @@ class TigerPositionRow extends StatelessWidget {
       child: Material(
         type: MaterialType.transparency,
         child: ExpansionTile(
+          // 展开状态和外层列表偏移都写入 PageStorage。为每份持仓分开存储，
+          // 滚出屏幕后重建时才会读到本行的布尔值，不会把滚动距离当成展开状态。
+          key: PageStorageKey((
+            position.currency,
+            position.identity,
+            position.quantity?.startsWith('-'),
+            occurrence,
+          )),
           initiallyExpanded: initiallyExpanded,
           shape: const Border(),
           collapsedShape: const Border(),
