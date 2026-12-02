@@ -5670,6 +5670,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get homeCreditExpand => '查看全部';
 
   @override
+  String homeCreditBilledDueOn(String date) {
+    return '已出账待还 · $date到期';
+  }
+
+  @override
   String get homeCreditCollapse => '收起';
 
   @override

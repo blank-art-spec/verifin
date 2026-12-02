@@ -335,11 +335,17 @@ class _HomeCreditAccountsPanelState extends State<_HomeCreditAccountsPanel> {
   bool _showAll = false;
   String? _selectedId;
 
-  /// 绘制最多两条默认摘要；展开列表与账期详情由本组件局部管理，不改变账本数据。
+  /// 根据 [context] 的语言绘制信用账户卡片。默认展示两条，可计算净消费的行共用表头；
+  /// 展开列表与账期详情只改变本组件的显示状态。
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final visible = _showAll ? widget.items : widget.items.take(2);
+    final theme = Theme.of(context);
+    final title = l10n.homeCreditAccountsCount(widget.items.length);
+    final titleStyle = theme.textTheme.titleMedium!.copyWith(
+      fontWeight: FontWeight.w800,
+    );
     final selected = widget.items.where(
       (item) => item.account.id == _selectedId,
     );
@@ -350,12 +356,19 @@ class _HomeCreditAccountsPanelState extends State<_HomeCreditAccountsPanel> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Text(
-                l10n.homeCreditAccountsCount(widget.items.length),
-                style: Theme.of(
-                  context,
-                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
-              ),
+              if (visible.any(
+                (item) => item.overview?.missingConversion == false,
+              ))
+                _summaryLine(
+                  label: title,
+                  labelStyle: titleStyle,
+                  value: l10n.creditCycleNetSpending,
+                  valueStyle: theme.textTheme.bodySmall!.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                )
+              else
+                Text(title, style: titleStyle),
               const SizedBox(height: 7),
               for (final item in visible) ...<Widget>[
                 const Divider(height: 1),
@@ -396,7 +409,7 @@ class _HomeCreditAccountsPanelState extends State<_HomeCreditAccountsPanel> {
     );
   }
 
-  /// 在首页直接展示 [item] 的本账期净消费，以及原有的待还或欠款金额。
+  /// 在 [item] 的卡名右侧显示本账期净消费，次行保留待还或欠款及其说明。
   ///
   /// 两项金额共用控制器算好的账期快照和展示币种。提前还款会降低欠款，
   /// 但不会减少净消费；缺少账期规则或汇率时只说明原因，避免把未知金额显示为零。
@@ -406,63 +419,113 @@ class _HomeCreditAccountsPanelState extends State<_HomeCreditAccountsPanel> {
     final theme = Theme.of(context);
     final snapshot = item.overview;
     final hasBilled = (snapshot?.billedOutstanding ?? 0) > 0;
+    // 缺少规则或汇率时不格式化部分合计；金额有效时遵循本账本的币种显示偏好。
+    final spending = snapshot == null || snapshot.missingConversion
+        ? null
+        : formatUserMoney(snapshot.netSpending, item.account.currencyCode);
+    final captionStyle = theme.textTheme.bodySmall!.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
     return InkWell(
       key: Key('home_credit_summary_${item.account.id}'),
       onTap: () => setState(() {
         _selectedId = _selectedId == item.account.id ? null : item.account.id;
       }),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            Row(
-              children: <Widget>[
-                Expanded(
-                  child: Text(
-                    item.account.name,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
+      child: Semantics(
+        button: true,
+        expanded: _selectedId == item.account.id,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              _summaryLine(
+                label: item.account.name,
+                labelStyle: theme.textTheme.titleMedium!.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+                value: spending ?? l10n.notSet,
+                valueSemanticsLabel: spending == null
+                    ? null
+                    : '${l10n.creditCycleNetSpending} $spending',
+                valueStyle: spending == null
+                    ? captionStyle
+                    : theme.textTheme.headlineSmall!.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+              ),
+              const SizedBox(height: 4),
+              if (snapshot == null || snapshot.missingConversion)
+                Text(
+                  snapshot == null
+                      ? l10n.creditCycleSetupHint
+                      : l10n.creditCycleMissingRate,
+                  style: captionStyle,
+                )
+              else
+                _summaryLine(
+                  label: hasBilled
+                      ? l10n.homeCreditBilledDueOn(
+                          l10n.dateMonthDay(snapshot.dueDate),
+                        )
+                      : l10n.creditCycleCurrentDebt,
+                  labelStyle: captionStyle,
+                  value: formatUserMoney(
+                    hasBilled
+                        ? snapshot.billedOutstanding
+                        : snapshot.currentCycleDebt,
+                    item.account.currencyCode,
+                  ),
+                  valueStyle: theme.textTheme.bodyMedium!.copyWith(
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
-                if (snapshot == null || snapshot.missingConversion)
-                  Text(l10n.notSet, style: theme.textTheme.bodySmall),
-                const Icon(Icons.chevron_right_rounded, size: 18),
-              ],
-            ),
-            if (snapshot == null || snapshot.missingConversion)
-              Text(
-                snapshot == null
-                    ? l10n.creditCycleSetupHint
-                    : l10n.creditCycleMissingRate,
-                style: theme.textTheme.bodySmall,
-              )
-            else ...<Widget>[
-              DetailInfoRow(
-                inline: true,
-                label: l10n.creditCycleNetSpending,
-                value: formatUserMoney(
-                  snapshot.netSpending,
-                  item.account.currencyCode,
-                ),
-              ),
-              DetailInfoRow(
-                inline: true,
-                label: hasBilled
-                    ? '${l10n.billedOutstandingLabel} · ${l10n.creditDueDateLabel} ${l10n.dateMonthDay(snapshot.dueDate)}'
-                    : l10n.creditCycleCurrentDebt,
-                value: formatUserMoney(
-                  hasBilled
-                      ? snapshot.billedOutstanding
-                      : snapshot.currentCycleDebt,
-                  item.account.currencyCode,
-                ),
-              ),
             ],
-          ],
+          ),
         ),
       ),
+    );
+  }
+
+  /// 排列摘要中的两段文字。[label] 是左侧标题、卡名或还款说明，[value] 是右侧文字或金额。
+  /// 使用 [labelStyle]、[valueStyle] 和系统实际字号测量整行，放不下时将右侧文字
+  /// 移到下一行并保持靠右。[valueSemanticsLabel] 可为读屏补上共享表头中的金额含义。
+  Widget _summaryLine({
+    required String label,
+    required TextStyle labelStyle,
+    required String value,
+    required TextStyle valueStyle,
+    String? valueSemanticsLabel,
+  }) {
+    const gap = 8.0;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final labelText = Text(label, style: labelStyle);
+        final valueText = Text(
+          value,
+          style: valueStyle,
+          textAlign: TextAlign.end,
+          semanticsLabel: valueSemanticsLabel,
+        );
+        if (_homeTextWidth(context, label, labelStyle) +
+                gap +
+                _homeTextWidth(context, value, valueStyle) >
+            constraints.maxWidth) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [labelText, valueText],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            Expanded(child: labelText),
+            const SizedBox(width: gap),
+            valueText,
+          ],
+        );
+      },
     );
   }
 }
@@ -844,8 +907,9 @@ String _trendSeriesValueText(HomeTrendSeries series, double value) {
   }
 }
 
-/// 按当前字体、语言和系统缩放测量内容，让布局由实际文字长度决定。
-double _homeTrendTextWidth(BuildContext context, String text, TextStyle style) {
+/// 测量 [text] 以 [style] 排成一行的宽度。概览和信用摘要都使用 [context] 的
+/// 文字方向、语言与系统字号，避免用字符数量猜测金额是否能放下。
+double _homeTextWidth(BuildContext context, String text, TextStyle style) {
   final painter = TextPainter(
     text: TextSpan(
       text: text,
@@ -1049,12 +1113,12 @@ class HomeTrendPanel extends StatelessWidget {
                   ),
                 );
                 final primaryWidth = math.max(
-                  _homeTrendTextWidth(context, bigText, bigStyle),
-                  _homeTrendTextWidth(context, bigLabel, labelStyle),
+                  _homeTextWidth(context, bigText, bigStyle),
+                  _homeTextWidth(context, bigLabel, labelStyle),
                 );
                 final pillWidth =
-                    _homeTrendTextWidth(context, pillLabel, pillStyle) +
-                    _homeTrendTextWidth(context, pillText, pillStyle) +
+                    _homeTextWidth(context, pillLabel, pillStyle) +
+                    _homeTextWidth(context, pillText, pillStyle) +
                     20;
                 // 先换行保留正常字号；特别长的金额再按整行宽度缩放，不省略小数。
                 if (primaryWidth + pillWidth + 8 <= constraints.maxWidth) {
@@ -1089,7 +1153,7 @@ class HomeTrendPanel extends StatelessWidget {
                   );
                   return math.max(
                     width,
-                    _homeTrendTextWidth(context, text, tileStyle) + 18,
+                    _homeTextWidth(context, text, tileStyle) + 18,
                   );
                 });
                 final columns =

@@ -3435,6 +3435,11 @@
   },
   "homeCreditExpand": "查看全部",
   "@homeCreditExpand": {"description": "展开首页信用账户摘要中的全部账户。"},
+  "homeCreditBilledDueOn": "已出账待还 · {date}到期",
+  "@homeCreditBilledDueOn": {
+    "description": "首页信用账户次行的待还状态，date 是按当前语言格式化的到期日期。",
+    "placeholders": {"date": {"type": "String"}}
+  },
   "homeCreditCollapse": "收起",
   "@homeCreditCollapse": {"description": "收起首页信用账户摘要，仅显示前两条。"},
   "creditCycleSetupHint": "设置账单日与还款规则后显示账期概览",
