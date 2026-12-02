@@ -409,7 +409,7 @@ class _HomeCreditAccountsPanelState extends State<_HomeCreditAccountsPanel> {
     );
   }
 
-  /// 在 [item] 的卡名右侧显示本账期净消费，次行保留待还或欠款及其说明。
+  /// 在 [item] 的卡名右侧以紧凑的标题字号显示本账期净消费，次行保留待还或欠款及其说明。
   ///
   /// 两项金额共用控制器算好的账期快照和展示币种。提前还款会降低欠款，
   /// 但不会减少净消费；缺少账期规则或汇率时只说明原因，避免把未知金额显示为零。
@@ -450,7 +450,7 @@ class _HomeCreditAccountsPanelState extends State<_HomeCreditAccountsPanel> {
                     : '${l10n.creditCycleNetSpending} $spending',
                 valueStyle: spending == null
                     ? captionStyle
-                    : theme.textTheme.headlineSmall!.copyWith(
+                    : theme.textTheme.titleLarge!.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
               ),

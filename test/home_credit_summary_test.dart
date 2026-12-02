@@ -54,6 +54,16 @@ void _expectSummaryAmounts(
   );
   expect(primary, findsOneWidget);
   expect(secondary, findsOneWidget);
+  // 使用当前主题核对两行字号，系统文字放大时仍由 Flutter 独立缩放。
+  final textTheme = Theme.of(tester.element(primary)).textTheme;
+  expect(
+    tester.widget<Text>(primary).style?.fontSize,
+    textTheme.titleLarge!.fontSize,
+  );
+  expect(
+    tester.widget<Text>(secondary).style?.fontSize,
+    textTheme.bodyMedium!.fontSize,
+  );
   expect(
     tester.widget<Text>(primary).semanticsLabel,
     allOf(contains('本账期净消费'), contains(spendingText)),
