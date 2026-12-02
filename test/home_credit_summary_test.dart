@@ -35,6 +35,13 @@ Account _card(
   dueDay: 13,
 );
 
+/// 由 [tester] 找到 [text] 对应的排版对象，返回继承文字样式和系统缩放后使用的字号。
+double _renderedFontSize(WidgetTester tester, Finder text) {
+  final richText = find.descendant(of: text, matching: find.byType(RichText));
+  final paragraph = tester.renderObject<RenderParagraph>(richText);
+  return paragraph.textScaler.scale(paragraph.text.style!.fontSize!);
+}
+
 /// 用 [tester] 检查 [row] 内属于 [name] 的净消费 [spending] 与次要金额 [debt]。
 /// [status] 是已出账或本期欠款的可见标签；两项金额都必须完整显示，
 /// 首排净消费另外提供读屏标签，避免只读出数字而无法区分账务含义。
@@ -54,12 +61,13 @@ void _expectSummaryAmounts(
   );
   expect(primary, findsOneWidget);
   expect(secondary, findsOneWidget);
-  // 使用当前主题核对两行字号，系统文字放大时仍由 Flutter 独立缩放。
-  final textTheme = Theme.of(tester.element(primary)).textTheme;
+  // 首排的金额要与同一账户名称等大，次排的欠款金额仍沿用正文样式。
+  final nameText = find.descendant(of: row, matching: find.text(name));
   expect(
-    tester.widget<Text>(primary).style?.fontSize,
-    textTheme.titleLarge!.fontSize,
+    _renderedFontSize(tester, primary),
+    _renderedFontSize(tester, nameText),
   );
+  final textTheme = Theme.of(tester.element(primary)).textTheme;
   expect(
     tester.widget<Text>(secondary).style?.fontSize,
     textTheme.bodyMedium!.fontSize,
@@ -68,7 +76,6 @@ void _expectSummaryAmounts(
     tester.widget<Text>(primary).semanticsLabel,
     allOf(contains('本账期净消费'), contains(spendingText)),
   );
-  final nameText = find.descendant(of: row, matching: find.text(name));
   final statusText = find.descendant(
     of: row,
     matching: find.textContaining(status),

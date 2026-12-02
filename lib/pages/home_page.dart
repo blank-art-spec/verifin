@@ -409,7 +409,7 @@ class _HomeCreditAccountsPanelState extends State<_HomeCreditAccountsPanel> {
     );
   }
 
-  /// 在 [item] 的卡名右侧以紧凑的标题字号显示本账期净消费，次行保留待还或欠款及其说明。
+  /// 在 [item] 的卡名右侧以相同字号显示本账期净消费，次行保留待还或欠款及其说明。
   ///
   /// 两项金额共用控制器算好的账期快照和展示币种。提前还款会降低欠款，
   /// 但不会减少净消费；缺少账期规则或汇率时只说明原因，避免把未知金额显示为零。
@@ -423,6 +423,9 @@ class _HomeCreditAccountsPanelState extends State<_HomeCreditAccountsPanel> {
     final spending = snapshot == null || snapshot.missingConversion
         ? null
         : formatUserMoney(snapshot.netSpending, item.account.currencyCode);
+    final accountNameStyle = theme.textTheme.titleMedium!.copyWith(
+      fontWeight: FontWeight.w700,
+    );
     final captionStyle = theme.textTheme.bodySmall!.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
     );
@@ -441,18 +444,12 @@ class _HomeCreditAccountsPanelState extends State<_HomeCreditAccountsPanel> {
             children: <Widget>[
               _summaryLine(
                 label: item.account.name,
-                labelStyle: theme.textTheme.titleMedium!.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
+                labelStyle: accountNameStyle,
                 value: spending ?? l10n.notSet,
                 valueSemanticsLabel: spending == null
                     ? null
                     : '${l10n.creditCycleNetSpending} $spending',
-                valueStyle: spending == null
-                    ? captionStyle
-                    : theme.textTheme.titleLarge!.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                valueStyle: spending == null ? captionStyle : accountNameStyle,
               ),
               const SizedBox(height: 4),
               if (snapshot == null || snapshot.missingConversion)
