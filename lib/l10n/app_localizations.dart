@@ -269,7 +269,7 @@ abstract class AppLocalizations {
   /// No description provided for @tigerOpeningIntro.
   ///
   /// In zh, this message translates to:
-  /// **'核对下方所选币种的现金和全部股票、期权。确认后将它们作为该币种账户的期初，融资现金和空头按原方向保留。'**
+  /// **'确认后，将此币种的现金和持仓记入账户期初。'**
   String get tigerOpeningIntro;
 
   /// No description provided for @tigerOpeningBlocked.
@@ -301,6 +301,12 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'账本现金'**
   String get tigerLocalCash;
+
+  /// No description provided for @tigerBrokerCash.
+  ///
+  /// In zh, this message translates to:
+  /// **'券商现金'**
+  String get tigerBrokerCash;
 
   /// No description provided for @tigerCashDifference.
   ///

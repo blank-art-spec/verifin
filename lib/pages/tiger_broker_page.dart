@@ -19,6 +19,8 @@ import '../app/veri_fin_controller.dart';
 import '../app/veri_fin_scope.dart';
 import '../l10n/app_localizations.dart';
 import 'sheets.dart';
+import 'tiger_position_row.dart';
+import 'tiger_review_summary.dart';
 import 'app_lock_gate.dart';
 
 /// 打开投资账本的券商入口。[accountId] 可锁定已有证券账户，留空允许先预览再开户。
@@ -96,7 +98,21 @@ class _TigerBrokerPageState extends State<TigerBrokerPage>
     }
   }
 
+  LocalHistoryEntry? _reviewEntry;
   String? _selectedId, _currency;
+
+  /// 打开当前币种的核对详情，共享现有授权及开户草稿；系统返回和标题栏返回均回到账户概览。
+  void _showReview() {
+    if (_reviewEntry != null) return;
+    final entry = LocalHistoryEntry(
+      onRemove: () {
+        if (mounted) setState(() => _reviewEntry = null);
+      },
+    );
+    ModalRoute.of(context)!.addLocalHistoryEntry(entry);
+    setState(() => _reviewEntry = entry);
+  }
+
   TigerBinding? _draft;
   TigerFailure? _failure;
   String? _message;
@@ -154,66 +170,69 @@ class _TigerBrokerPageState extends State<TigerBrokerPage>
   }
 
   /// 用户在官方页面授予账户读取权限，再从返回的账号中选择一个。新建账户先保留为草稿。
-  Future<void> _connect(VeriFinController c, TigerBrokerSync sync) =>
-      _run(() async {
-        final l = AppLocalizations.of(context), a = _account(c);
-        final prior = a == null ? null : sync.binding(c.tigerOwner(a));
-        final grant = await sync.client.authorize(
-          l.tigerBrowserDone,
-          clientId: prior?.grant?.client,
-          cancelled: _cancelled.future,
-        );
-        await _waitForReturn();
-        if (!mounted || !_current(c)) return;
-        final list = await sync.client.accounts(grant);
-        await _waitForReturn();
-        if (!mounted || !_current(c)) return;
-        final candidates = list
-            .where((item) => prior == null || item.id == prior.account.id)
-            .toList();
-        if (candidates.isEmpty) {
-          setState(() => _message = l.tigerEmptyAccounts);
-          return;
-        }
-        final selected = candidates.length == 1
-            ? candidates.single
-            : await showOptionSheet<TigerAccount>(
-                context: context,
-                title: l.tigerSelect,
-                values: candidates,
-                selected: candidates.first,
-                showSelectedMarker: false,
-                labelOf: (v) => '${v.masked}  ${v.type}',
-              );
-        if (!mounted || selected == null || !_current(c)) return;
-        final snap = await sync.client.snapshot(grant, selected);
-        await _waitForReturn();
-        if (!mounted || !_current(c)) return;
-        final draft = TigerBinding(selected, grant, snap);
-        final existing = sync.boundOwner(widget.bookId, selected.id);
-        final target =
-            a ??
-            (existing == null
-                ? null
-                : c.accounts
-                      .where((v) => c.tigerOwner(v) == existing)
-                      .firstOrNull);
-        if (target != null) {
-          await sync.bind(
-            widget.bookId,
-            c.tigerOwner(target),
-            selected,
-            grant,
-            snap,
+  Future<void> _connect(
+    VeriFinController c,
+    TigerBrokerSync sync,
+  ) => _run(() async {
+    final l = AppLocalizations.of(context), a = _account(c);
+    final prior = a == null ? null : sync.binding(c.tigerOwner(a));
+    final grant = await sync.client.authorize(
+      l.tigerBrowserDone,
+      clientId: prior?.grant?.client,
+      cancelled: _cancelled.future,
+    );
+    await _waitForReturn();
+    if (!mounted || !_current(c)) return;
+    final list = await sync.client.accounts(grant);
+    await _waitForReturn();
+    if (!mounted || !_current(c)) return;
+    final candidates = list
+        .where((item) => prior == null || item.id == prior.account.id)
+        .toList();
+    if (candidates.isEmpty) {
+      setState(() => _message = l.tigerEmptyAccounts);
+      return;
+    }
+    final selected = candidates.length == 1
+        ? candidates.single
+        : await showOptionSheet<TigerAccount>(
+            context: context,
+            title: l.tigerSelect,
+            values: candidates,
+            selected: candidates.first,
+            showSelectedMarker: false,
+            labelOf: (v) => '${v.masked}  ${v.type}',
           );
-          if (!mounted || !_current(c)) return;
-        }
-        setState(() {
-          _selectedId = target?.id;
-          _draft = target == null ? draft : null;
-          _currency = target?.currencyCode;
-        });
-      });
+    if (!mounted || selected == null || !_current(c)) return;
+    final snap = await sync.client.snapshot(grant, selected);
+    await _waitForReturn();
+    if (!mounted || !_current(c)) return;
+    final draft = TigerBinding(selected, grant, snap);
+    final existing = sync.boundOwner(widget.bookId, selected.id);
+    final target =
+        a ??
+        (existing == null
+            ? null
+            : c.accounts.where((v) => c.tigerOwner(v) == existing).firstOrNull);
+    if (target != null) {
+      await sync.bind(
+        widget.bookId,
+        c.tigerOwner(target),
+        selected,
+        grant,
+        snap,
+      );
+      if (!mounted || !_current(c)) return;
+    }
+    setState(() {
+      _selectedId = target?.id;
+      _draft = target == null ? draft : null;
+      _currency = target?.currencyCode ?? snap.base;
+    });
+    if (target == null && (snap.cash.isNotEmpty || snap.positions.isNotEmpty)) {
+      _showReview();
+    }
+  });
 
   /// 关联用户挑选的本地账户；已有持仓和现金始终只读，多个币种通过主账户共享连接。
   Future<void> _pickLocal(VeriFinController c, TigerBrokerSync sync) =>
@@ -371,16 +390,23 @@ class _TigerBrokerPageState extends State<TigerBrokerPage>
     final target = _account(c);
     if (target == null) throw TigerFailure.changed;
     if (_draft != null) {
-      await sync.bind(
-        widget.bookId,
-        c.tigerOwner(target),
-        b.account,
-        b.grant!,
-        b.snapshot,
-      );
+      try {
+        await sync.bind(
+          widget.bookId,
+          c.tigerOwner(target),
+          b.account,
+          b.grant!,
+          b.snapshot,
+        );
+      } catch (_) {
+        // 期初已落库时返回可重试绑定的概览，从原入口反馈写入错误。
+        if (mounted) _reviewEntry?.remove();
+        rethrow;
+      }
       if (!mounted) return;
       setState(() => _draft = null);
     }
+    _reviewEntry?.remove();
     unawaited(
       VeriFeedbackHost.of(context).showMessage(message: l.tigerOpeningSaved),
     );
@@ -507,15 +533,19 @@ class _TigerBrokerPageState extends State<TigerBrokerPage>
         final busy = _working || (owner != null && sync.busy(owner));
         final muted = Theme.of(context).colorScheme.onSurfaceVariant;
         final snap = b?.snapshot;
-        final needsOpening = child == null || c.investmentFor(child.id) == null;
-        final needsParent =
-            child == null && a != null && a.creditAccountId == null;
-        final canOpen =
-            needsOpening &&
-            !needsParent &&
-            snap != null &&
-            currency != null &&
-            _opening(snap, currency) != null;
+        if (_reviewEntry != null && b != null && currency != null) {
+          return _buildReview(
+            c,
+            sync,
+            b,
+            a,
+            child,
+            currency,
+            currencies,
+            busy,
+            error,
+          );
+        }
         return Scaffold(
           body: SafeArea(
             child: VeriPage(
@@ -641,100 +671,18 @@ class _TigerBrokerPageState extends State<TigerBrokerPage>
                     ),
                     if (currency != null) ...[
                       const SizedBox(height: 12),
-                      InvestmentSection(
-                        title: saved == null
-                            ? l.tigerOpeningTitle
-                            : l.tigerPositions,
-                        children: [
-                          if (currencies.length > 1)
-                            SettingsRow(
-                              icon: Icons.currency_exchange,
-                              title: l.tigerChooseCurrency,
-                              trailing: currency,
-                              onTap: busy
-                                  ? null
-                                  : () async {
-                                      final next =
-                                          await showOptionSheet<String>(
-                                            context: context,
-                                            title: l.tigerChooseCurrency,
-                                            values: currencies,
-                                            selected: currency,
-                                            labelOf: (v) => v,
-                                          );
-                                      if (mounted && next != null) {
-                                        setState(() => _currency = next);
-                                      }
-                                    },
-                            )
-                          else
-                            Text(
-                              currency,
-                              style: Theme.of(context).textTheme.labelLarge,
-                            ),
-                          InvestmentHint(
-                            saved == null
-                                ? l.tigerOpeningIntro
-                                : l.tigerLedgerHint,
-                          ),
-                          if (child != null) ...[
-                            DetailInfoRow(
-                              inline: true,
-                              label: l.tigerLocalCash,
-                              value: _money(
-                                c
-                                    .accountBalance(child)
-                                    .toStringAsFixed(
-                                      CurrencyCatalog.require(
-                                        currency,
-                                      ).minorUnit,
-                                    ),
-                                currency,
-                                l,
-                              ),
-                            ),
-                            if (snap.cash[currency] case final remote?)
-                              DetailInfoRow(
-                                inline: true,
-                                label: l.tigerCashDifference,
-                                value: _money(
-                                  (InvestmentDecimal.parse(remote) -
-                                          InvestmentDecimal.parse(
-                                            c
-                                                .accountBalance(child)
-                                                .toStringAsFixed(
-                                                  CurrencyCatalog.require(
-                                                    currency,
-                                                  ).minorUnit,
-                                                ),
-                                          ))
-                                      .toString(),
-                                  currency,
-                                  l,
-                                ),
-                              ),
-                          ],
-                          ..._positionRows(c, child, currency, snap, l),
-                          if (needsOpening) ...[
-                            if (needsParent)
-                              InvestmentHint(l.tigerNeedsParent)
-                            else if (!canOpen)
-                              InvestmentHint(l.tigerOpeningBlocked),
-                            FilledButton(
-                              onPressed: busy || !canOpen
-                                  ? null
-                                  : () => _saveOpening(
-                                      c,
-                                      sync,
-                                      b!,
-                                      currency,
-                                      a,
-                                      child,
-                                    ),
-                              child: Text(l.tigerOpening),
-                            ),
-                          ],
-                        ],
+                      VeriCard(
+                        child: SettingsRow(
+                          key: const Key('tiger-open-review'),
+                          icon: Icons.format_list_bulleted_rounded,
+                          title:
+                              child == null || c.investmentFor(child.id) == null
+                              ? l.tigerOpeningTitle
+                              : l.tigerPositions,
+                          trailing: currency,
+                          trailingIcon: Icons.chevron_right,
+                          onTap: busy ? null : _showReview,
+                        ),
                       ),
                     ],
                     if (saved != null && owner != null)
@@ -754,18 +702,174 @@ class _TigerBrokerPageState extends State<TigerBrokerPage>
     );
   }
 
+  /// 构建当前币种的核对视图。[binding] 提供券商快照，[child] 对应本币种的账本账户。
+  /// 顶部固定币种入口，持仓可独立滚动；只有可以建立期初的币种才显示底部确认区。
+  Widget _buildReview(
+    VeriFinController c,
+    TigerBrokerSync sync,
+    TigerBinding binding,
+    Account? anchor,
+    Account? child,
+    String currency,
+    List<String> currencies,
+    bool busy,
+    TigerFailure? error,
+  ) {
+    final l = AppLocalizations.of(context), snap = binding.snapshot;
+    final updatedAt = formatQuoteTime(
+      context,
+      snap.at,
+      compact: true,
+      showZone: false,
+    );
+    final opening = child == null || c.investmentFor(child.id) == null;
+    final remote = snap.cash[currency];
+    final local = child == null
+        ? null
+        : c
+              .accountBalance(child)
+              .toStringAsFixed(CurrencyCatalog.require(currency).minorUnit);
+    final difference = remote == null || local == null
+        ? null
+        : InvestmentDecimal.parse(remote) - InvestmentDecimal.parse(local);
+    final needsParent =
+        child == null && anchor != null && anchor.creditAccountId == null;
+    final canOpen = opening && !needsParent && _opening(snap, currency) != null;
+    final subtitle =
+        '${anchor?.name ?? l.tigerTitle} · ${binding.account.masked}';
+    final positions = snap.positions
+        .where((p) => p.currency == currency)
+        .toList();
+    final rows = _positionRows(c, opening ? null : child, positions, l);
+    return Scaffold(
+      body: SafeArea(
+        child: VeriPage(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: VeriHeader(
+                  title: opening ? l.tigerOpeningTitle : l.tigerPositions,
+                  subtitle: subtitle,
+                  showBack: true,
+                  onBack: () => _reviewEntry?.remove(),
+                  actions: [
+                    Tooltip(
+                      message: l.tigerChooseCurrency,
+                      child: FilterPill(
+                        key: const Key('tiger-review-currency'),
+                        label: currency,
+                        showChevron: currencies.length > 1,
+                        onTap: busy || currencies.length == 1
+                            ? null
+                            : () async {
+                                final next = await showOptionSheet<String>(
+                                  context: context,
+                                  title: l.tigerChooseCurrency,
+                                  values: currencies,
+                                  selected: currency,
+                                  labelOf: (v) => v,
+                                );
+                                if (mounted && next != null) {
+                                  setState(() => _currency = next);
+                                }
+                              },
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: ListView(
+                  key: PageStorageKey(('tiger-review', currency)),
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                  children: [
+                    if (opening)
+                      TigerReviewSummary.opening(
+                        updatedAt: updatedAt,
+                        cash: _money(remote, currency, l),
+                        positionCount: positions.length,
+                      )
+                    else
+                      TigerReviewSummary.reconciliation(
+                        updatedAt: updatedAt,
+                        brokerCashLabel: l.tigerBrokerCash,
+                        brokerCash: _money(remote, currency, l),
+                        ledgerCash: _money(local, currency, l),
+                        difference: difference == null
+                            ? l.tigerNoData
+                            : formatSignedUserMoney(
+                                difference.toDouble(),
+                                currency,
+                                forceUnit: true,
+                              ),
+                      ),
+                    if (opening && child != null)
+                      DetailInfoRow(
+                        label: l.tigerLocalCash,
+                        value: _money(local, currency, l),
+                        inline: true,
+                      ),
+                    const SizedBox(height: 20),
+                    SectionTitle(title: l.investPositions),
+                    const SizedBox(height: 8),
+                    ...rows.expand((row) => [row, const SizedBox(height: 8)]),
+                    if (!opening) InvestmentHint(l.tigerLedgerHint),
+                    if (error != null) InvestmentHint(_errorLabel(l, error)),
+                  ],
+                ),
+              ),
+              if (opening)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      InvestmentHint(
+                        needsParent
+                            ? l.tigerNeedsParent
+                            : !canOpen
+                            ? l.tigerOpeningBlocked
+                            : l.tigerOpeningIntro,
+                      ),
+                      const SizedBox(height: 8),
+                      FilledButton(
+                        onPressed: busy || !canOpen
+                            ? null
+                            : () => _saveOpening(
+                                c,
+                                sync,
+                                binding,
+                                currency,
+                                anchor,
+                                child,
+                              ),
+                        child: Text(l.tigerOpening),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   /// 对照券商和账本的方向数量；仅一边存在也显示，点开证券可核对成本、市值与浮盈。
+  /// [positions] 已按当前币种筛选。期初仅有一项时直接展开，多项时先列出数量便于总览。
   List<Widget> _positionRows(
     VeriFinController c,
     Account? child,
-    String currency,
-    TigerSnapshot snap,
+    List<TigerPosition> positions,
     AppLocalizations l,
   ) {
     final local = _localPositions(c, child);
     final rows = <Widget>[];
     final uncertain = <TigerPosition>[];
-    for (final p in snap.positions.where((p) => p.currency == currency)) {
+    for (final p in positions) {
+      final currency = p.currency;
       final qty = p.quantity;
       final q = qty == null ? null : InvestmentDecimal.parse(qty);
       final comparable = q != null && p.market.isNotEmpty && p.code.isNotEmpty;
@@ -775,31 +879,32 @@ class _TigerBrokerPageState extends State<TigerBrokerPage>
           : local.remove('${p.identity}:${q.units.isNegative}');
       final balance = found?.quantity ?? InvestmentDecimal.zero;
       rows.add(
-        ExpansionTile(
-          tilePadding: EdgeInsets.zero,
-          childrenPadding: EdgeInsets.zero,
-          title: Text(p.code.isEmpty ? p.name : p.code),
-          subtitle: Text(
-            child == null || !comparable
-                ? '${l.tigerBrokerQty}  ${qty ?? l.tigerNoData}'
-                : '${l.tigerBrokerQty}  $qty    ${l.tigerLocalQty}  $balance\n${l.tigerDifference}  ${q - balance}',
+        TigerPositionRow(
+          key: ValueKey((
+            currency,
+            p.identity,
+            q?.units.isNegative,
+            rows.length,
+          )),
+          position: p,
+          initiallyExpanded: child == null && positions.length == 1,
+          ledgerQuantity: child != null && comparable ? balance : null,
+          difference: child != null && comparable ? q - balance : null,
+          averageCost: _money(
+            tigerNumber(p.data['averageCost'], round: true),
+            currency,
+            l,
           ),
-          children: [
-            for (final pair in [
-              (l.tigerAverage, 'averageCost'),
-              (l.tigerValue, 'marketValue'),
-              (l.tigerPnl, 'unrealizedPnl'),
-            ])
-              DetailInfoRow(
-                inline: true,
-                label: pair.$1,
-                value: _money(
-                  tigerNumber(p.data[pair.$2], round: true),
-                  currency,
-                  l,
-                ),
-              ),
-          ],
+          marketValue: _money(
+            tigerNumber(p.data['marketValue'], round: true),
+            currency,
+            l,
+          ),
+          unrealizedPnl: _money(
+            tigerNumber(p.data['unrealizedPnl'], round: true),
+            currency,
+            l,
+          ),
         ),
       );
     }
@@ -815,16 +920,20 @@ class _TigerBrokerPageState extends State<TigerBrokerPage>
                     p.code.toUpperCase().replaceAll(' ', '')),
       );
       rows.add(
-        DetailInfoRow(
-          inline: true,
-          label:
-              '${entry.value.code} · ${unknown ? l.tigerLocalQty : l.tigerLocalOnly}',
-          value:
-              '${l.tigerDifference}  ${unknown ? l.tigerNoData : -entry.value.quantity}',
+        VeriCard(
+          child: DetailInfoRow(
+            inline: true,
+            label:
+                '${entry.value.code} · ${unknown ? l.tigerLocalQty : l.tigerLocalOnly}',
+            value:
+                '${l.tigerDifference}  ${unknown ? l.tigerNoData : -entry.value.quantity}',
+          ),
         ),
       );
     }
-    if (rows.isEmpty) rows.add(InvestmentHint(l.tigerNoPositions));
+    if (rows.isEmpty) {
+      rows.add(VeriCard(child: InvestmentHint(l.tigerNoPositions)));
+    }
     return rows;
   }
 }

@@ -95,8 +95,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tigerOpeningTitle => '预览期初';
 
   @override
-  String get tigerOpeningIntro =>
-      '核对下方所选币种的现金和全部股票、期权。确认后将它们作为该币种账户的期初，融资现金和空头按原方向保留。';
+  String get tigerOpeningIntro => '确认后，将此币种的现金和持仓记入账户期初。';
 
   @override
   String get tigerOpeningBlocked => '这个币种缺少可用现金、价格或合约资料，无法完整建立期初。你仍可绑定现有账户对账。';
@@ -112,6 +111,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get tigerLocalCash => '账本现金';
+
+  @override
+  String get tigerBrokerCash => '券商现金';
 
   @override
   String get tigerCashDifference => '现金差额';

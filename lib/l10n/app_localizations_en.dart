@@ -97,7 +97,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tigerOpeningIntro =>
-      'Review the cash and all stock and option positions in this currency. Confirmation creates opening balances, preserving negative cash and short positions.';
+      'Confirm to record the cash and positions in this currency as opening balances.';
 
   @override
   String get tigerOpeningBlocked =>
@@ -116,6 +116,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tigerLocalCash => 'Ledger cash';
+
+  @override
+  String get tigerBrokerCash => 'Broker cash';
 
   @override
   String get tigerCashDifference => 'Cash difference';

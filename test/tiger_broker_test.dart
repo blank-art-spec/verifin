@@ -15,6 +15,7 @@ import 'package:verifin/app/investments/tiger_sync.dart';
 import 'package:verifin/app/models.dart';
 import 'package:verifin/app/veri_fin_controller.dart';
 import 'package:verifin/app/veri_fin_scope.dart';
+import 'package:verifin/l10n/app_localizations.dart';
 import 'package:verifin/local_storage/local_storage.dart';
 import 'package:verifin/pages/assets_pages.dart';
 import 'package:verifin/pages/tiger_broker_page.dart';
@@ -208,6 +209,25 @@ Future<void> _pump(WidgetTester t, VeriFinController c, Widget page) async {
       ),
     ),
   );
+  await t.pumpAndSettle();
+}
+
+/// 点击 [target] 对应的真实触摸区域；窄屏及放大字号时先把屏外目标滚到视口中央。
+Future<void> _tapVisible(WidgetTester t, Finder target) async {
+  if (target.evaluate().isEmpty) {
+    // 长英文或放大字号会让入口排在缓存范围外，需要实际滚动使其构建。
+    await t.scrollUntilVisible(
+      target,
+      240,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await t.pumpAndSettle();
+  }
+  if (target.hitTestable().evaluate().isEmpty) {
+    await Scrollable.ensureVisible(t.element(target), alignment: 0.5);
+    await t.pumpAndSettle();
+  }
+  await t.tap(target.hitTestable());
   await t.pumpAndSettle();
 }
 
@@ -577,13 +597,18 @@ void main() {
     expect(d.client.calls, 2);
     await _shot(t, 'account');
     final stock = find.text('AVGO');
-    await t.ensureVisible(stock);
-    await t.tap(stock);
-    await t.pumpAndSettle();
-    await t.ensureVisible(find.text('未实现盈亏'));
-    await t.pumpAndSettle();
-    expect(find.textContaining('数量差额  10'), findsOneWidget);
+    final review = find.byKey(const Key('tiger-open-review'));
+    await _tapVisible(t, review);
+    expect(find.text('立即刷新'), findsNothing);
+    expect(find.text('券商市值'), findsNothing);
+    await _tapVisible(t, stock);
+    expect(find.text('券商市值'), findsOneWidget);
+    expect(find.text('数量差额'), findsOneWidget);
+    expect(find.text('+10'), findsOneWidget);
     await _shot(t, 'positions');
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(find.text('立即刷新'), findsOneWidget);
     await t.binding.handlePopRoute();
     await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('transaction-investment-account')));
@@ -597,24 +622,16 @@ void main() {
     t.platformDispatcher.textScaleFactorTestValue = 1.3;
     addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
     await t.pumpAndSettle();
-    final details = find
-        .descendant(
-          of: find.byType(TigerBrokerPage),
-          matching: find.byType(ListView),
-        )
-        .first;
-    await t.drag(details, const Offset(0, -480));
-    await t.pumpAndSettle();
-    await t.tap(stock.hitTestable());
-    await t.pumpAndSettle();
+    await _tapVisible(t, review);
+    await _tapVisible(t, stock);
     expect(find.text('券商市值'), findsOneWidget);
-    expect(find.textContaining('数量差额  10'), findsOneWidget);
+    expect(find.text('+10'), findsOneWidget);
     d.sync.foreground({});
     expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox.shrink());
   });
   testWidgets('先预览再确认期初，多币种只绑定一次，后续刷新不生成流水', (t) async {
-    final d = _Device(), c = await d.controller();
+    final d = _Device(), c = await d.controller(existing: true);
     addTearDown(c.dispose);
     final before = c.accounts.length;
     await _pump(t, c, TigerBrokerPage(bookId: c.activeBook.id));
@@ -622,20 +639,28 @@ void main() {
     await t.pumpAndSettle();
     expect(c.accounts.length, before);
     expect(d.raw, isNull);
-    await t.ensureVisible(find.text('查看币种'));
-    await t.tap(find.text('查看币种'));
+    expect(find.text('预览期初'), findsOneWidget);
+    await t.binding.handlePopRoute();
     await t.pumpAndSettle();
-    await t.tap(find.text('USD').last);
+    expect(find.text('确认建立期初'), findsNothing);
+    await _tapVisible(t, find.text('绑定已有证券账户'));
+    expect(find.text('美股账户'), findsOneWidget);
+    await t.binding.handlePopRoute();
     await t.pumpAndSettle();
+    expect(c.accounts.length, before);
+    expect(d.raw, isNull);
+    await _tapVisible(t, find.byKey(const Key('tiger-open-review')));
+    expect(find.text('AVGO'), findsOneWidget);
+    expect(find.text('券商市值'), findsOneWidget);
+    expect(find.text('立即刷新'), findsNothing);
     final save = find.text('确认建立期初');
-    await t.ensureVisible(save);
-    await t.pumpAndSettle();
+    expect(save.hitTestable(), findsOneWidget);
     await _shot(t, 'opening');
-    await t.tap(save);
-    await t.pumpAndSettle();
+    await _tapVisible(t, save);
     await t.tap(find.text('取消').last);
     await t.pumpAndSettle();
     expect(c.accounts.length, before);
+    expect(d.raw, isNull);
     await t.tap(save);
     await t.pumpAndSettle();
     await t.tap(save.last);
@@ -649,14 +674,13 @@ void main() {
     );
     expect(c.investmentFor(opened.id)!.events, isEmpty);
     expect(d.sync.binding(c.tigerOwner(opened))!.account.id, _account.id);
-    await t.ensureVisible(find.text('查看币种'));
-    await t.tap(find.text('查看币种'));
-    await t.pumpAndSettle();
-    await t.tap(find.text('HKD').last);
-    await t.pumpAndSettle();
-    await t.ensureVisible(save);
-    await t.tap(save);
-    await t.pumpAndSettle();
+    expect(find.text('立即刷新'), findsOneWidget);
+    await _tapVisible(t, find.byKey(const Key('tiger-open-review')));
+    await _tapVisible(t, find.byKey(const Key('tiger-review-currency')));
+    await _tapVisible(t, find.text('HKD').last);
+    expect(find.text('AVGO'), findsNothing);
+    expect(d.client.calls, 1);
+    await _tapVisible(t, save);
     await t.tap(save.last);
     await t.pumpAndSettle();
     expect(c.accounts.length, before + 2);
@@ -669,6 +693,81 @@ void main() {
     expect(c.investmentFor(hk.id)!.openingHoldings, isEmpty);
     expect(c.tigerOwner(hk), c.tigerOwner(opened));
     expect(d.client.logins, 1);
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+  testWidgets('多项期初持仓先列出全部证券，点开一项只展示该证券金额', (t) async {
+    final d = _Device(), c = await d.controller(), sample = _snapshot();
+    addTearDown(c.dispose);
+    final before = c.accounts.length;
+    final second = TigerPosition({
+      ...sample.positions.single.data,
+      'symbol': 'MSFT',
+      'name': '微软',
+    });
+    d.client.pending = Completer<TigerSnapshot>()
+      ..complete(
+        TigerSnapshot(
+          at: sample.at,
+          cash: sample.cash,
+          positions: [...sample.positions, second],
+          base: sample.base,
+          net: sample.net,
+        ),
+      );
+    await _pump(t, c, TigerBrokerPage(bookId: c.activeBook.id));
+    await _tapVisible(t, find.text('连接老虎证券'));
+    expect(find.text('AVGO'), findsOneWidget);
+    expect(find.text('MSFT'), findsOneWidget);
+    expect(find.text('券商市值'), findsNothing);
+    await _tapVisible(t, find.text('MSFT'));
+    expect(find.text('券商市值'), findsOneWidget);
+    expect(find.text('确认建立期初').hitTestable(), findsOneWidget);
+    expect(c.accounts.length, before);
+    expect(d.raw, isNull);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+  testWidgets('英文深色窄屏可展开持仓并切换到尚未建账的币种', (t) async {
+    final d = _Device(), c = await d.controller(existing: true);
+    addTearDown(c.dispose);
+    final account = c.accounts.firstWhere(
+      (account) => account.id == 'stock-usd',
+    );
+    await d.sync.bind(
+      c.activeBook.id,
+      c.tigerOwner(account),
+      _account,
+      _grant,
+      _snapshot(),
+    );
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(320, 700);
+    t.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(t.view.resetPhysicalSize);
+    addTearDown(t.view.resetDevicePixelRatio);
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    await t.pumpWidget(
+      VeriFinScope(
+        controller: c,
+        child: MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          theme: buildVeriFinTheme(Brightness.dark),
+          home: TigerBrokerPage(bookId: c.activeBook.id, accountId: account.id),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    await _tapVisible(t, find.byKey(const Key('tiger-open-review')));
+    await _tapVisible(t, find.text('AVGO'));
+    expect(find.text('Broker market value'), findsOneWidget);
+    expect(find.text('+10'), findsOneWidget);
+    await _tapVisible(t, find.byKey(const Key('tiger-review-currency')));
+    await _tapVisible(t, find.text('HKD').last);
+    expect(find.text('Confirm opening balances').hitTestable(), findsOneWidget);
+    expect(find.text('AVGO'), findsNothing);
+    expect(d.client.calls, 0);
     expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox.shrink());
   });
