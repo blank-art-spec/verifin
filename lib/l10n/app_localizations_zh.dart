@@ -1277,6 +1277,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get creditRepayFromAccount => '扣款账户';
 
   @override
+  String get creditRepayToAccount => '还入信用账户';
+
+  @override
+  String get autoCaptureNoRepaymentAccount =>
+      '此账本没有可还款的信用账户。请先添加信用账户或取消隐藏，再复核这条通知。';
+
+  @override
   String get creditRepayNoAccountLabel => '无账户转账还款';
 
   @override

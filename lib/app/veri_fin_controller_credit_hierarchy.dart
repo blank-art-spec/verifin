@@ -503,10 +503,17 @@ mixin _CreditHierarchyOps on ChangeNotifier, _ControllerState, _ControllerOps {
     String parentId,
     List<CreditRepaymentLine> lines, {
     String? batchId,
+    String? postedEntryId,
   }) {
-    if (batchId == null) return repaymentMissingReferences(parentId, lines);
+    if (batchId == null && postedEntryId == null) {
+      return repaymentMissingReferences(parentId, lines);
+    }
     final old = _entries
-        .where((e) => e.repaymentBatchId == batchId)
+        .where(
+          (e) =>
+              (batchId != null && e.repaymentBatchId == batchId) ||
+              e.id == postedEntryId,
+        )
         .map((e) => e.id)
         .toSet();
     final entrySnapshot = List<LedgerEntry>.of(_entries);
@@ -546,6 +553,8 @@ mixin _CreditHierarchyOps on ChangeNotifier, _ControllerState, _ControllerOps {
 
   /// 一次仓储事务保存全部币种还款；转出金额为各币种的实际扣款分摊，总和只扣一次。
   /// 替换旧批次先在快照中回退旧分配，失败时内存和数据库都保持原批次。
+  /// 复核 [captureEvent] 时只记录用户选定的一笔到账，并在同一事务确认原事件。
+  /// 高置信度已入账的 [postedEntry] 原位补上账单分配，保留交易 ID 与来源。
   Future<EntrySaveResult> recordCreditRepaymentBatch({
     required String batchId,
     required String parentId,
@@ -555,12 +564,43 @@ mixin _CreditHierarchyOps on ChangeNotifier, _ControllerState, _ControllerOps {
     String fromAccountId = '',
     String note = '',
     bool replace = false,
+    CaptureEvent? captureEvent,
+    LedgerEntry? postedEntry,
   }) => _enqueueCaptureMutation(() async {
     const invalid = EntrySaveValidationFailure(
       EntryValidationCode.invalidAmounts,
     );
     final old = _entries.where((e) => e.repaymentBatchId == batchId).toList();
     if (batchId.isEmpty || replace && old.isEmpty) return invalid;
+    const stale = EntrySaveValidationFailure(EntryValidationCode.staleDraft);
+    if (postedEntry != null && captureEvent == null) return stale;
+    CaptureEvent? reviewEvent;
+    var eventIndex = -1;
+    if (captureEvent != null) {
+      eventIndex = _captureEvents.indexWhere(
+        (e) => e.id == captureEvent.id && e.bookId == captureEvent.bookId,
+      );
+      if (eventIndex < 0 || old.isNotEmpty || replace) return stale;
+      reviewEvent = _captureEvents[eventIndex];
+      if (!reviewEvent.kind.isRepayment ||
+          reviewEvent.linkedEntryId != postedEntry?.id ||
+          captureEvent.linkedEntryId != reviewEvent.linkedEntryId) {
+        return stale;
+      }
+      if (postedEntry != null) {
+        if (reviewEvent.status != CaptureStatus.autoPosted ||
+            postedEntry.type != EntryType.transfer ||
+            postedEntry.repaymentBatchId != null ||
+            postedEntry.bookId != activeBook.id ||
+            reviewEvent.bookId != activeBook.id ||
+            !_entries.contains(postedEntry)) {
+          return stale;
+        }
+      } else if (!reviewEvent.status.canRetry) {
+        return stale;
+      }
+      if (lines.length != 1) return invalid;
+    }
     if (!replace && old.isNotEmpty) {
       final repeated =
           old.length == lines.where((l) => l.amount > 0).length &&
@@ -581,6 +621,7 @@ mixin _CreditHierarchyOps on ChangeNotifier, _ControllerState, _ControllerOps {
           ? const EntrySaveSuccess()
           : const EntrySaveValidationFailure(EntryValidationCode.staleDraft);
     }
+    if (postedEntry != null) old.add(postedEntry);
     final children = accountsForCreditAccount(parentId);
     final byId = {for (final a in children) a.id: a};
     final source = accounts
@@ -627,6 +668,8 @@ mixin _CreditHierarchyOps on ChangeNotifier, _ControllerState, _ControllerOps {
       for (final line in lines) {
         final account = byId[line.accountId];
         if (account == null ||
+            reviewEvent != null &&
+                (account.hidden || !account.type.supportsCredit) ||
             !line.amount.isFinite ||
             line.amount < 0 ||
             line.amount >
@@ -654,15 +697,28 @@ mixin _CreditHierarchyOps on ChangeNotifier, _ControllerState, _ControllerOps {
           ? amount
           : line.sourceAmount;
       if (debit == null || !debit.isFinite || debit <= 0) return invalid;
-      final entry = LedgerEntry(
-        id: '$batchId:${account.id}',
-        bookId: activeBook.id,
-        type: EntryType.transfer,
-        amount: normalizeCurrencyAmount(debit, sourceCode),
+      final previous =
+          postedEntry ??
+          old.where((e) => e.toAccountId == account.id).firstOrNull;
+      final original =
+          previous ??
+          LedgerEntry(
+            id: '$batchId:${account.id}',
+            bookId: activeBook.id,
+            type: EntryType.transfer,
+            amount: debit,
+            categoryId: category.id,
+            accountId: fromAccountId,
+            note: note.trim(),
+            occurredAt: occurredAt,
+            tagIds: reviewEvent?.tagCandidateIds ?? const [],
+          );
+      final debitAmount = normalizeCurrencyAmount(debit, sourceCode);
+      var entry = original.copyWith(
+        amount: debitAmount,
         currencyCode: sourceCode,
-        accountAmount: source == null
-            ? null
-            : normalizeCurrencyAmount(debit, sourceCode),
+        accountAmount: debitAmount,
+        clearAccountAmount: source == null,
         toAccountAmount: amount,
         baseAmount: 0,
         conversionSource: sourceCode == account.currencyCode
@@ -676,6 +732,7 @@ mixin _CreditHierarchyOps on ChangeNotifier, _ControllerState, _ControllerOps {
         occurredAtPrecision: occurredAtPrecision,
         repaymentBatchId: batchId,
       );
+      if (reviewEvent != null) entry = withCaptureSource(entry, reviewEvent);
       final plan = _planRepaymentToStatements(
         entry: entry,
         account: account,
@@ -688,10 +745,12 @@ mixin _CreditHierarchyOps on ChangeNotifier, _ControllerState, _ControllerOps {
       allocations = plan.allocations;
       additions.add(
         appendEntryAudit(
-          before: old.where((e) => e.id == entry.id).firstOrNull,
+          before: previous,
           after: entry,
           actor: EntryAuditActor.user,
-          reason: replace ? EntryAuditReason.edited : EntryAuditReason.created,
+          reason: previous == null
+              ? EntryAuditReason.created
+              : EntryAuditReason.edited,
           at: DateTime.now(),
         ),
       );
@@ -710,11 +769,27 @@ mixin _CreditHierarchyOps on ChangeNotifier, _ControllerState, _ControllerOps {
       ..._entries.where((e) => !oldIds.contains(e.id)),
       ...additions,
     ]..sort(_compareEntriesLatestFirst);
+    List<CaptureEvent>? nextEvents;
+    if (reviewEvent != null) {
+      nextEvents = List.of(_captureEvents);
+      nextEvents[eventIndex] = reviewEvent.confirmedWith(additions.single);
+    } else if (replace) {
+      final removedIds = oldIds.difference(additions.map((e) => e.id).toSet());
+      if (removedIds.isNotEmpty) {
+        for (var i = 0; i < _captureEvents.length; i++) {
+          final event = _captureEvents[i];
+          final updated = _unlinkRemovedCaptureEntries(event, removedIds);
+          if (identical(updated, event)) continue;
+          (nextEvents ??= List.of(_captureEvents))[i] = updated;
+        }
+      }
+    }
     if (!await _runTrackedWrite(
       () => _repository.saveCreditAggregate(
         entries: nextEntries,
         statements: statements,
         allocations: allocations,
+        captureEvents: nextEvents,
       ),
     )) {
       return const EntrySavePersistenceFailure();
@@ -728,8 +803,13 @@ mixin _CreditHierarchyOps on ChangeNotifier, _ControllerState, _ControllerOps {
     _statementRepaymentAllocations
       ..clear()
       ..addAll(allocations);
+    if (nextEvents != null) {
+      _captureEvents
+        ..clear()
+        ..addAll(nextEvents);
+    }
     notifyListeners();
-    onEntryAdded?.call();
+    if (postedEntry == null) onEntryAdded?.call();
     return const EntrySaveSuccess();
   });
 }

@@ -108,6 +108,7 @@ HK/USD 基金 B 类；`hongKongFundDayEnd` 提供纯日期的香港日报末截�
 | `showTimeOfDayPicker` | `pages/sheets.dart`；共用系统时分选择器，入账时分及提醒时分复用。取消返回 null；可在取消旁加清除操作，按业务传入名称（如“恢复默认”），回调只修改调用方的草稿 |
 | `formatReminderTime` | `app/reminder/reminder_settings.dart`；把全局或账户的本地时分格式化为列表统一使用的 `HH:mm` |
 | `normalizeCreditHierarchy` | `app/credit_hierarchy.dart`；明确名称的历史子账户幂等归并；冲突 ID 返回供界面复核 |
+| `withCaptureSource` / `CaptureEvent.confirmedWith` | `app/auto_capture/capture_parser.dart`、`app/models/auto_capture.dart`。收支和还款复核共用，按指纹保留交易来源证据，将原事件关联到已确认交易及其账本 |
 | `creditExpenseBelongsToStatement` | `app/credit_card.dart`；部分还款验证遵循银行明确归期，否则以入账日（未填则消费日）匹配正式账单周期；账单日当天的自动归期仍进入下一期 |
 | `creditStatementOverview` / `buildCreditCycleOverview` | `app/credit_card.dart`；主体内购汇按两端实际金额转移无正式账单覆盖的原币债务；主体已出账流水待还逐笔优先明确参考额，否则按 `now` 有效汇率换算，关联到账退款独立折算，部分还款保留剩余原币比例、结清无尾差，正式快照优先。子账户概览传入 `internalAccountCurrencies`，待还与未出账保持账户原币 |
 | `projectStatisticsCurrency` | `app/statistics_currency.dart`；明确参考额优先、否则最新汇率，重算退款净额并返回缺失币种；只读投影，不覆盖原始交易 |
@@ -183,7 +184,7 @@ Veri Fin 已有的**可复用 widget / 弹窗 helper / 对话框 / 纯函数**�
 | `confirmDeleteAccount` | Dialog 函数 | `sheets.dart` | 删账户流程（有流水→隐藏/删除三选；级联提示停用周期规则）；返回命令是否完成，由带 Guard 的调用页统一退出 |
 | `CardNumberFields` | Widget | `common_widgets.dart` | 完整卡号 + 后四位输入组，含「后四位跟随卡号」开关（信用卡/储蓄卡录入用）；**受控**：`follows`/`onFollowsChanged` 由调用方持久化（`Account.cardLast4Follows`），组件不自行反推 |
 | `showCardNumberDialog` | Dialog 函数 | `sheets.dart` | 编辑完整卡号+后四位+跟随开关，返回 `({number, last4, follows})?`（内部用 `CardNumberFields`，后四位以 `cardLast4Of` 归一化） |
-| `CreditRepaymentPage` | 页面 Widget | `credit_repayment_page.dart` | 信用卡/信用账户还款页；保留扣款账户选择（优先默认账户），选择器增加「无账户转账还款」，没有可用账户时默认无账户；排除本账户、隐藏账户及同信用主体的币种子账户。默认预填目标币种已出账待还，没有时为 0；跨币种按汇率预填转出额并可手填实际扣款。`recordCreditRepayment` 原子保存两端转账和正式账单分配，仅抵扣目标子账户的账单，其他币种待还独立；无账户不扣其他资产，未出账欠款保留 |
+| `CreditRepaymentPage` | 页面 Widget | `credit_repayment_page.dart` | 信用卡和信用支付统一还款页。手动还款按范围预填各币种待还，支持选择扣款账户、无账户还款和跨币种实际扣款。`fromCapture` 复核单条还款通知，可选择还入的币种子账户，按通知或已入账交易预填。确认时由 `recordCreditRepaymentBatch` 原子保存交易、账单分配与相关采集事件 |
 | `BillingStatementsPage` / `BillingStatementDetailPage` | 页面 Widget | `billing_statements_page.dart` | 正式信用账单列表、新增与详情；详情分别展示原账单金额、实际还款、出账后退款冲抵和当前待还，退款行可回到原消费，并可在不低于已有还款分配的前提下修正历史实际已还基线 |
 | `resolveEntryFieldProvenance` | 纯函数 | `entry_provenance.dart` | 从同笔交易的多条来源证据分别解释发生时间、记账日、金额及商户；日期精度低的账单不能覆盖实时通知时分，金额冲突时不宣称已核准 |
 | `CreditAccountEditorPage` | 页面 Widget | `credit_account_editor_page.dart` | 编辑信用主体名称、机构、共享额度、账单日、固定日/账单后天数还款规则与账期预算；账户详情的共享配置统一进入此页，保存时主体与子账户兼容镜像原子落库（外币子账户不复制无币种标识的旧额度字段） |
@@ -282,7 +283,7 @@ Veri Fin 已有的**可复用 widget / 弹窗 helper / 对话框 / 纯函数**�
 | `showVeriContentSheet<T>` | Sheet 函数 | `sheets.dart` | 自定义业务内容的统一底部弹层外壳，集中提供不透明表面、顶部圆角和拖拽把手；简单单选仍走 `showOptionSheet` |
 | `showLedgerBookEditorSheet` | Sheet 函数 | `sheets.dart` | 收集名称、本位币与类型，返回 `name/currencyCode/bookType` record；可等待 `onSave`，失败保留弹层及草稿，取消返回 `null` |
 | `showLedgerBookTypeEditorSheet` | Sheet 函数 | `sheets.dart` | 编辑账本类型，短单选只改草稿，显式保存等待 `onSave` 成功后退出；取消不落库，保存中禁止离页 |
-| `showLedgerBookPickerSheet` | Sheet 函数 | `sheets.dart` | 自动识别收支/转账复核和退款确认共用的动态账本选择器，复用 `showOptionSheet`；只返回选择，取消返回 `null`，调用方决定何时切换当前账本 |
+| `showLedgerBookPickerSheet` | Sheet 函数 | `sheets.dart` | 自动识别收支、转账、还款复核和退款确认共用的动态账本选择器，复用 `showOptionSheet`；只返回选择，取消返回 `null`，调用方决定何时切换当前账本 |
 | `showRefundExpensePickerSheet` | Sheet 函数 | `sheets.dart` | 自动采集退款复核的原消费选择器；候选由 `captureRefundCandidates` 按目标账本筛选并排序，跨账本账户通过 `accountsForBook` 只读获取，列表复用 `TransactionTile`；返回所选 `LedgerEntry?`，取消返回 `null`，选择过程不写入交易 |
 | `confirmLegacyLedgerCurrency` | Sheet/Dialog 流程 | `sheets.dart` | 旧单币种账本的一次性确认/重解释流程：选币、展示影响数量、二次确认，并调用 Controller 原子迁移；取消或失败返回 `false` |
 | `showMonthlyBudgetOverrideSheet` | Sheet 函数 | `sheets.dart` | 总预算的单期覆盖管理；按自然月/自定义周期显示“本月/本期”，可设置或调整所选期额度，有覆盖时可清除并恢复默认；内部复用 `showOptionSheet` + `showNumberPadSheet` |

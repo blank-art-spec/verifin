@@ -421,8 +421,7 @@ CaptureEvent applyAiCaptureSupplement(
   if (event.confidence == CaptureConfidence.high ||
       event.kind == CaptureTransactionKind.refund ||
       event.kind == CaptureTransactionKind.transfer ||
-      event.kind == CaptureTransactionKind.creditRepayment ||
-      event.kind == CaptureTransactionKind.creditLineRepayment ||
+      event.kind.isRepayment ||
       draft.type == EntryType.transfer) {
     return event;
   }
@@ -605,6 +604,16 @@ EntrySourceRecord sourceRecordForCapture(
   // 正式交易仅保存足够对账的商户摘要和稳定指纹。
   rawDescription: event.merchant,
 );
+
+/// 给用户复核的交易补上通知来源，保留已有证据及其首次关联时间。
+LedgerEntry withCaptureSource(LedgerEntry entry, CaptureEvent event) {
+  if (entry.sourceRecords.any((r) => r.fingerprint == event.fingerprint)) {
+    return entry;
+  }
+  return entry.copyWith(
+    sourceRecords: [...entry.sourceRecords, sourceRecordForCapture(event)],
+  );
+}
 
 /// 判断规则的所有非空条件是否同时命中。
 bool _ruleMatches(
@@ -856,9 +865,7 @@ double _confidenceScore({
   if (merchant.isNotEmpty) score += 0.08;
   if (categoryId != null) score += 0.12;
   if (appliedRuleCount > 0) score += math.min(0.15, appliedRuleCount * 0.08);
-  if ((kind == CaptureTransactionKind.transfer ||
-          kind == CaptureTransactionKind.creditRepayment ||
-          kind == CaptureTransactionKind.creditLineRepayment) &&
+  if ((kind == CaptureTransactionKind.transfer || kind.isRepayment) &&
       toAccountId == null) {
     score = math.min(score, 0.74);
   }

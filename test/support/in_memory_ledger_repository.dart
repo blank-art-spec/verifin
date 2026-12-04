@@ -280,12 +280,14 @@ class InMemoryLedgerRepository implements LedgerRepository {
     required List<LedgerEntry> entries,
     required List<BillingStatement> statements,
     required List<StatementRepaymentAllocation> allocations,
+    List<CaptureEvent>? captureEvents,
   }) async {
     _entries = List<LedgerEntry>.of(entries);
     _billingStatements = List<BillingStatement>.of(statements);
     _statementRepaymentAllocations = List<StatementRepaymentAllocation>.of(
       allocations,
     );
+    if (captureEvents != null) _captureEvents = List.of(captureEvents);
   }
 
   @override

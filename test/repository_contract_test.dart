@@ -1,8 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:verifin/app/models.dart';
+import 'package:verifin/app/auto_capture/capture_parser.dart';
+import 'package:verifin/app/credit_hierarchy.dart';
+import 'package:verifin/app/veri_fin_controller.dart';
 import 'package:verifin/data/app_database.dart';
 import 'package:verifin/data/ledger_repository.dart';
+import 'package:verifin/local_storage/local_storage.dart';
 
 import 'support/in_memory_ledger_repository.dart';
 import 'support/investment_fixture.dart';
@@ -39,6 +43,85 @@ void main() {
     );
     opened.add(db);
     return SqliteLedgerRepository(db);
+  });
+
+  test('SQLite 还款复核失败时整笔回滚，重试和并发确认只抵扣一次', () async {
+    final db = await AppDatabase.open(
+      factory: databaseFactoryFfi,
+      path: inMemoryDatabasePath,
+    );
+    opened.add(db);
+    final repo = SqliteLedgerRepository(db);
+    final c = await VeriFinController.create(
+      LocalKeyValueStore(),
+      repository: repo,
+    );
+    addTearDown(c.dispose);
+    const card = Account(
+      id: 'card',
+      bookId: 'default',
+      name: '信用卡',
+      type: AccountType.creditCard,
+      groupId: null,
+      initialBalance: -60,
+      iconCode: 'credit',
+      note: '',
+      hidden: false,
+      includeInAssets: true,
+    );
+    expect(await c.addAccountDraft(card), isTrue);
+    final date = DateTime(2026, 10, 10);
+    expect(
+      await c.createBillingStatement(
+        account: card,
+        statementDate: DateTime(2026, 10, 1),
+        periodStart: DateTime(2026, 9),
+        periodEnd: DateTime(2026, 9, 30),
+        statementAmount: 60,
+        minimumPayment: 0,
+        paidAmount: 0,
+        dueDate: date,
+      ),
+      isTrue,
+    );
+    await c.ingestCaptureInputs([
+      RawCaptureInput(
+        sourceKind: CaptureSourceKind.notification,
+        sourceId: 'bank',
+        sourceEventId: 'payment',
+        rawText: '信用卡还款到账30元',
+        receivedAt: date,
+      ),
+    ]);
+    final event = c.captureEvents.single;
+    Future<EntrySaveResult> save(String batchId) =>
+        c.recordCreditRepaymentBatch(
+          batchId: batchId,
+          parentId: c.accounts.single.creditAccountId!,
+          lines: [CreditRepaymentLine(accountId: card.id, amount: 30)],
+          occurredAt: date,
+          captureEvent: event,
+        );
+    await db.db.execute(
+      "CREATE TRIGGER reject_capture_confirmation BEFORE INSERT ON capture_events "
+      "WHEN NEW.status = 'confirmed' BEGIN SELECT RAISE(ABORT, 'fail confirmation'); END",
+    );
+    expect(await save('repayment'), isA<EntrySavePersistenceFailure>());
+    expect(c.entries, isEmpty);
+    expect(c.captureEvents.single.status, event.status);
+    expect(await repo.loadEntries(), isEmpty);
+    expect(await repo.loadStatementRepaymentAllocations(), isEmpty);
+    expect((await repo.loadBillingStatements()).single.paidAmount, 0);
+    expect((await repo.loadCaptureEvents()).single.linkedEntryId, isNull);
+    await db.db.execute('DROP TRIGGER reject_capture_confirmation');
+    final results = await Future.wait([save('repayment'), save('other-page')]);
+    expect(results.first.isSuccess, isTrue);
+    expect(results.last, isA<EntrySaveValidationFailure>());
+    final saved = (await repo.loadEntries()).single;
+    expect(saved.sourceRecords.single.fingerprint, event.fingerprint);
+    expect((await repo.loadCaptureEvents()).single.linkedEntryId, saved.id);
+    expect((await repo.loadBillingStatements()).single.paidAmount, 30);
+    expect((await repo.loadStatementRepaymentAllocations()).single.amount, 30);
   });
 
   test('SQLite 证券开户中途失败回滚全部表，后续差分和重试仍正确', () async {
@@ -550,6 +633,47 @@ void _runContract(String name, Future<LedgerRepository> Function() openRepo) {
         _jsonOf(await repo.loadAutoCaptureRules()),
         _jsonOf(const <AutoCaptureRule>[rule]),
       );
+    });
+
+    test('还款联合保存按需更新采集事件，普通还款保留既有事件', () async {
+      final repo = await openRepo();
+      final date = DateTime(2026, 10, 10);
+      final event = captureEventFromInput(
+        id: 'capture',
+        bookId: 'default',
+        input: RawCaptureInput(
+          sourceKind: CaptureSourceKind.sms,
+          sourceId: 'bank',
+          sourceEventId: 'payment',
+          rawText: '信用卡还款到账10元',
+          receivedAt: date,
+        ),
+      );
+      await repo.saveCaptureEvents([event]);
+      final entry = _entry('payment', date).copyWith(
+        type: EntryType.transfer,
+        toAccountId: 'card',
+        repaymentBatchId: 'batch',
+        baseAmount: 0,
+        sourceRecords: [sourceRecordForCapture(event)],
+      );
+      final confirmed = event.confirmedWith(entry);
+      await repo.saveCreditAggregate(
+        entries: [entry],
+        statements: [],
+        allocations: [],
+        captureEvents: [confirmed],
+      );
+      await repo.saveCreditAggregate(
+        entries: [entry],
+        statements: [],
+        allocations: [],
+      );
+      expect(
+        (await repo.loadCaptureEvents()).single.toJson(),
+        confirmed.toJson(),
+      );
+      expect((await repo.loadEntries()).single.toJson(), entry.toJson());
     });
 
     test('证券开户聚合同时保存主账户、币种账户与投资组合，读取与整替一致', () async {

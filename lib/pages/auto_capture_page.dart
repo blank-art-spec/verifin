@@ -12,6 +12,7 @@ import '../app/veri_fin_controller.dart';
 import '../app/veri_fin_scope.dart';
 import '../l10n/app_localizations.dart';
 import 'auto_capture_sources_page.dart';
+import 'credit_repayment_page.dart';
 import 'entry_detail_page.dart';
 import 'notification_capture_log_page.dart';
 import 'sheets.dart';
@@ -690,7 +691,7 @@ class _AutoCapturePageState extends State<AutoCapturePage>
   ///
   /// [event] 是卡片构建时的解析快照。若金额或类型仍为空，先仅针对这条原文
   /// 重跑本地解析，再读取最新候选；重跑不会自动入账，已有交易关联也不会被清除。
-  /// 普通交易在记账页选账本；退款先选账本，再由用户选择要冲减的原支出。
+  /// 还款打开统一还款页，退款先选择要冲减的原支出。
   Future<void> _reviewEvent(CaptureEvent event) async {
     final controller = VeriFinScope.of(context);
     var reviewEvent = event;
@@ -701,6 +702,14 @@ class _AutoCapturePageState extends State<AutoCapturePage>
         (item) => item.id == event.id,
         orElse: () => event,
       );
+    }
+    if (reviewEvent.kind.isRepayment) {
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => CreditRepaymentPage.fromCapture(event: reviewEvent),
+        ),
+      );
+      return;
     }
     if (reviewEvent.kind == CaptureTransactionKind.refund) {
       final l10n = AppLocalizations.of(context);
@@ -791,11 +800,18 @@ class _AutoCapturePageState extends State<AutoCapturePage>
 
   /// 打开自动入账对应的正式交易，避免“核对”按钮再次创建一笔重复交易。
   Future<void> _openLinkedEntry(CaptureEvent event) async {
-    final entryId = event.linkedEntryId;
-    if (entryId == null) return;
+    final entry = VeriFinScope.of(
+      context,
+    ).entries.where((e) => e.id == event.linkedEntryId).firstOrNull;
+    if (entry == null) return;
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
-        builder: (_) => TransactionDetailPage(entryId: entryId),
+        builder: (_) =>
+            event.kind.isRepayment &&
+                entry.type == EntryType.transfer &&
+                entry.repaymentBatchId == null
+            ? CreditRepaymentPage.fromCapture(event: event, postedEntry: entry)
+            : TransactionDetailPage(entryId: entry.id),
       ),
     );
   }

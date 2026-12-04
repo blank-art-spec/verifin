@@ -1313,6 +1313,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get creditRepayFromAccount => 'Payment account';
 
   @override
+  String get creditRepayToAccount => 'Credit account to repay';
+
+  @override
+  String get autoCaptureNoRepaymentAccount =>
+      'This ledger has no available credit account. Add or unhide a credit account, then review this payment.';
+
+  @override
   String get creditRepayNoAccountLabel => 'Repay without a payment account';
 
   @override

@@ -133,12 +133,14 @@ class FailingCreditRepository extends InMemoryLedgerRepository {
     required List<LedgerEntry> entries,
     required List<BillingStatement> statements,
     required List<StatementRepaymentAllocation> allocations,
+    List<CaptureEvent>? captureEvents,
   }) async {
     if (fail) throw StateError('simulated failure');
     await super.saveCreditAggregate(
       entries: entries,
       statements: statements,
       allocations: allocations,
+      captureEvents: captureEvents,
     );
   }
 }
@@ -169,6 +171,7 @@ class DelayedCreditRepository extends InMemoryLedgerRepository {
     required List<LedgerEntry> entries,
     required List<BillingStatement> statements,
     required List<StatementRepaymentAllocation> allocations,
+    List<CaptureEvent>? captureEvents,
   }) async {
     if (hold) {
       if (!entered.isCompleted) entered.complete();
@@ -178,6 +181,7 @@ class DelayedCreditRepository extends InMemoryLedgerRepository {
       entries: entries,
       statements: statements,
       allocations: allocations,
+      captureEvents: captureEvents,
     );
   }
 }

@@ -182,11 +182,12 @@ abstract interface class LedgerRepository {
     List<StatementRepaymentAllocation> allocations,
   );
 
-  /// 原子保存正式账单、还款分配及其关联交易，避免只落下一半关系。
+  /// 原子保存正式账单、还款分配、交易及可选的采集复核结果。
   Future<void> saveCreditAggregate({
     required List<LedgerEntry> entries,
     required List<BillingStatement> statements,
     required List<StatementRepaymentAllocation> allocations,
+    List<CaptureEvent>? captureEvents,
   });
 
   Future<Map<String, double>> loadMonthlyBudgets();
@@ -831,12 +832,14 @@ class SqliteLedgerRepository implements LedgerRepository {
     required List<LedgerEntry> entries,
     required List<BillingStatement> statements,
     required List<StatementRepaymentAllocation> allocations,
+    List<CaptureEvent>? captureEvents,
   }) {
     final entrySnapshot = List<LedgerEntry>.of(entries);
     final statementSnapshot = List<BillingStatement>.of(statements);
     final allocationSnapshot = List<StatementRepaymentAllocation>.of(
       allocations,
     );
+    final eventRows = captureEvents?.map(_captureEventToRow).toList();
     return _enqueueWrite(() async {
       final entryRows = entrySnapshot.map(_entryToRow).toList(growable: false);
       final statementRows = statementSnapshot
@@ -853,10 +856,18 @@ class SqliteLedgerRepository implements LedgerRepository {
           'statement_repayment_allocations',
           allocationRows,
         );
+        if (eventRows != null) {
+          await _applyRowDiffInTxn(
+            txn,
+            'capture_events',
+            _diffRows(_rowSnapshots['capture_events'], _byId(eventRows)),
+          );
+        }
       });
       _seedSnapshot('entries', entryRows);
       _seedSnapshot('billing_statements', statementRows);
       _seedSnapshot('statement_repayment_allocations', allocationRows);
+      if (eventRows != null) _seedSnapshot('capture_events', eventRows);
     });
   }
 

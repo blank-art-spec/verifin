@@ -302,19 +302,8 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
         next = next.copyWith(tagCandidateIds: nextTagIds);
         candidateInvalidated = true;
       }
-      final linkedRemoved =
-          event.linkedEntryId != null &&
-          removedEntryIds.contains(event.linkedEntryId);
-      final duplicateRemoved =
-          event.duplicateEntryId != null &&
-          removedEntryIds.contains(event.duplicateEntryId);
-      if (linkedRemoved || duplicateRemoved) {
-        next = next.copyWith(
-          status: CaptureStatus.pendingReview,
-          clearLinkedEntryId: linkedRemoved,
-          clearDuplicateEntryId: duplicateRemoved,
-        );
-      } else if (candidateInvalidated && event.status.needsAttention) {
+      next = _unlinkRemovedCaptureEntries(next, removedEntryIds);
+      if (candidateInvalidated && event.status.needsAttention) {
         next = next.copyWith(status: CaptureStatus.pendingReview);
       }
       if (!identical(next, event)) eventChanged = true;
@@ -378,6 +367,20 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
       ..clear()
       ..addAll(nextRules);
     return true;
+  }
+
+  CaptureEvent _unlinkRemovedCaptureEntries(
+    CaptureEvent event,
+    Set<String> ids,
+  ) {
+    final linked = ids.contains(event.linkedEntryId);
+    final duplicate = ids.contains(event.duplicateEntryId);
+    if (!linked && !duplicate) return event;
+    return event.copyWith(
+      status: CaptureStatus.pendingReview,
+      clearLinkedEntryId: linked,
+      clearDuplicateEntryId: duplicate,
+    );
   }
 
   /// 按当前账目快照清理所有悬空自动采集引用。
@@ -913,7 +916,7 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
     return List<LedgerEntry>.unmodifiable(candidates);
   }
 
-  /// 把待确认事件转换为标准记账页草稿。退款仍需关联原支出，因此返回 null，改走合并入口。
+  /// 普通收支与转账生成记账草稿，退款和还款由各自的复核入口处理。
   AiEntryDraft? captureEntryDraft(String eventId) {
     final event = _captureEvents
         .where((item) => item.id == eventId && item.bookId == _activeBookId)
@@ -924,6 +927,7 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
         amount == null ||
         type == null ||
         type == EntryType.refund ||
+        event.kind.isRepayment ||
         type == EntryType.transfer &&
             (event.accountCandidateId == null ||
                 event.toAccountCandidateId == null)) {
@@ -4714,32 +4718,9 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
         return const EntrySaveValidationFailure(EntryValidationCode.staleDraft);
       }
       final event = _captureEvents[index];
-      final source = sourceRecordForCapture(event);
-      entry = entry.copyWith(
-        sourceRecords: <EntrySourceRecord>[
-          ...entry.sourceRecords,
-          if (!entry.sourceRecords.any(
-            (record) => record.fingerprint == source.fingerprint,
-          ))
-            source,
-        ],
-      );
+      entry = withCaptureSource(entry, event);
       nextCaptureEvents = List<CaptureEvent>.of(_captureEvents);
-      nextCaptureEvents[index] = event.copyWith(
-        // 归属随交易一起提交；原文、事件号与指纹保留，重复通知仍全局幂等。
-        bookId: entry.bookId,
-        status: CaptureStatus.confirmed,
-        linkedEntryId: entry.id,
-        clearDuplicateEntryId: true,
-        accountCandidateId: entry.accountId,
-        toAccountCandidateId: entry.toAccountId,
-        clearToAccountCandidateId: entry.toAccountId == null,
-        categoryCandidateId: entry.categoryId,
-        tagCandidateIds: entry.tagIds,
-        appliedRuleIds: event.bookId == entry.bookId
-            ? event.appliedRuleIds
-            : const <String>[],
-      );
+      nextCaptureEvents[index] = event.confirmedWith(entry);
     }
     final currentIndex = _entries.indexWhere((item) => item.id == entry.id);
     if ((isNew && currentIndex != -1) || (!isNew && currentIndex == -1)) {

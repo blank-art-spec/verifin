@@ -43,6 +43,9 @@ enum CaptureTransactionKind {
         orElse: () => CaptureTransactionKind.unknown,
       );
 
+  bool get isRepayment =>
+      this == creditRepayment || this == creditLineRepayment;
+
   /// 转换为正式账目的粗粒度类型。退款需要关联原支出，调用方不能只凭此值直接落账。
   EntryType? get entryType => switch (this) {
     CaptureTransactionKind.expense => EntryType.expense,
@@ -186,6 +189,20 @@ class CaptureEvent {
   final bool aiAssisted;
   final String failureReason;
   final DateTime? processedAt;
+
+  /// 将复核事件关联到实际保存的交易，跨账本时清除原账本的规则引用。
+  CaptureEvent confirmedWith(LedgerEntry entry) => copyWith(
+    bookId: entry.bookId,
+    status: CaptureStatus.confirmed,
+    linkedEntryId: entry.id,
+    clearDuplicateEntryId: true,
+    accountCandidateId: entry.accountId,
+    toAccountCandidateId: entry.toAccountId,
+    clearToAccountCandidateId: entry.toAccountId == null,
+    categoryCandidateId: entry.categoryId,
+    tagCandidateIds: entry.tagIds,
+    appliedRuleIds: bookId == entry.bookId ? appliedRuleIds : const [],
+  );
 
   /// 复制事件并替换指定字段。`clearX` 参数用于显式清空可空关联，避免 null 被解释为“不改”。
   CaptureEvent copyWith({

@@ -2455,6 +2455,18 @@ abstract class AppLocalizations {
   /// **'扣款账户'**
   String get creditRepayFromAccount;
 
+  /// No description provided for @creditRepayToAccount.
+  ///
+  /// In zh, this message translates to:
+  /// **'还入信用账户'**
+  String get creditRepayToAccount;
+
+  /// No description provided for @autoCaptureNoRepaymentAccount.
+  ///
+  /// In zh, this message translates to:
+  /// **'此账本没有可还款的信用账户。请先添加信用账户或取消隐藏，再复核这条通知。'**
+  String get autoCaptureNoRepaymentAccount;
+
   /// No description provided for @creditRepayNoAccountLabel.
   ///
   /// In zh, this message translates to:

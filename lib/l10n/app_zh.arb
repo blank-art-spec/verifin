@@ -701,6 +701,8 @@
   "creditRepayAction": "还款",
   "creditRepayAmountLabel": "还款金额",
   "creditRepayFromAccount": "扣款账户",
+  "creditRepayToAccount": "还入信用账户",
+  "autoCaptureNoRepaymentAccount": "此账本没有可还款的信用账户。请先添加信用账户或取消隐藏，再复核这条通知。",
   "creditRepayNoAccountLabel": "无账户转账还款",
   "creditRepayNoAccountHint": "只记录信用账户到账金额，不扣减其他账户",
   "creditRepayDefaultNote": "还款",
