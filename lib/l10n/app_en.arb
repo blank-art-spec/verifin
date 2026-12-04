@@ -2272,6 +2272,10 @@
   },
   "homeCreditExpand": "Show all",
   "@homeCreditExpand": {"description": "Expand the full home credit account list."},
+  "homeCreditBilledDueOn": "Billed outstanding · due {date}",
+  "@homeCreditBilledDueOn": {
+    "placeholders": {"date": {"type": "String"}}
+  },
   "homeCreditCollapse": "Show less",
   "@homeCreditCollapse": {"description": "Collapse the home credit account list to two rows."},
   "creditCycleSetupHint": "Set the statement day and payment rule to see cycle details",

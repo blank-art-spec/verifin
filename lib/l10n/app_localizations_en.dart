@@ -5850,6 +5850,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeCreditExpand => 'Show all';
 
   @override
+  String homeCreditBilledDueOn(String date) {
+    return 'Billed outstanding · due $date';
+  }
+
+  @override
   String get homeCreditCollapse => 'Show less';
 
   @override

@@ -10184,6 +10184,12 @@ abstract class AppLocalizations {
   /// **'查看全部'**
   String get homeCreditExpand;
 
+  /// 首页信用账户次行的待还状态，date 是按当前语言格式化的到期日期。
+  ///
+  /// In zh, this message translates to:
+  /// **'已出账待还 · {date}到期'**
+  String homeCreditBilledDueOn(String date);
+
   /// 收起首页信用账户摘要，仅显示前两条。
   ///
   /// In zh, this message translates to:
