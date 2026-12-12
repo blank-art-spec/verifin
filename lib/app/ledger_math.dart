@@ -61,6 +61,20 @@ bool entryTouchesAccount(LedgerEntry entry, String accountId) {
   return entry.accountId == accountId || entry.toAccountId == accountId;
 }
 
+/// 同一账本内按原支出汇总已到账的原币金额。先汇总再筛选，避免漏掉跨月、跨账户退款。
+Map<String, double> settledRefundAmountsByExpense(
+  Iterable<LedgerEntry> entries,
+) {
+  final totals = <String, double>{};
+  for (final entry in entries) {
+    final id = entry.refundOf;
+    if (entry.isSettledRefund && id != null) {
+      totals[id] = (totals[id] ?? 0) + entry.amount;
+    }
+  }
+  return Map.unmodifiable(totals);
+}
+
 /// 生成某账户可见的流水，包含退入该账户的跨账户已到账退款。
 ///
 /// [entries] 是同账本交易，[accountId] 是当前账户。退款只在原消费使用其他账户、

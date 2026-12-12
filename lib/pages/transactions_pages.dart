@@ -588,6 +588,8 @@ class _TransactionsPageState extends State<TransactionsPage> {
                             const SizedBox(height: 8),
                             TransactionListCard(
                               entries: group.entries,
+                              settledRefundAmounts:
+                                  controller.settledRefundAmounts,
                               accounts: controller.accounts,
                               categories: controller.categories,
                               tags: controller.tags,
@@ -739,28 +741,33 @@ class _TransactionsPageState extends State<TransactionsPage> {
     String query,
   ) {
     final category = controller.categoryById(entry.categoryId);
-    final noneLabel = AppLocalizations.of(context).noAccountLabel;
+    final l10n = AppLocalizations.of(context);
+    final badge = TransactionBadge.forEntry(
+      entry,
+      baseCurrencyCode: controller.activeBook.baseCurrencyCode,
+      settledRefundAmount: controller.settledRefundAmounts[entry.id],
+    );
     final searchable = <String>[
       entry.note,
       category.label,
-      accountDisplayName(controller.accounts, entry.accountId, noneLabel),
+      accountDisplayName(
+        controller.accounts,
+        entry.accountId,
+        l10n.noAccountLabel,
+      ),
       if (entry.toAccountId != null && entry.toAccountId!.isNotEmpty)
         accountById(controller.accounts, entry.toAccountId!).name,
-      entry.type.label(AppLocalizations.of(context)),
+      entry.type.label(l10n),
       formatCurrencyNumber(entry.amount, entry.currencyCode),
       formatSignedAmount(signedAmount(entry)),
       for (final id in entry.tagIds)
         if (controller.tagById(id) case final Tag tag) tag.label,
-      // 报销状态也纳入搜索：可用「待报销」「已退」「已报销」关键词检索；
-      // 「退款」是这类交易在应用里的叫法，只有确实关联退款的交易才加进去，
-      // 否则每条交易都会命中。
-      if (entry.refundedAmount > 0) ...<String>[
-        AppLocalizations.of(context).badgeRefunded,
-        AppLocalizations.of(context).reimbursementReimbursed,
-        AppLocalizations.of(context).entryTypeRefund,
-      ] else if (entry.reimbursable) ...<String>[
-        AppLocalizations.of(context).badgeReimbursable,
-        AppLocalizations.of(context).entryTypeRefund,
+      if (badge != null) ...<String>[
+        badge.label(l10n),
+        l10n.entryTypeRefund,
+        // 普通消费改用退款进度后仍可用旧关键词「已到账」检索。
+        if (!entry.reimbursable || entry.refundedBaseAmount > 0)
+          l10n.reimbursementReimbursed,
       ],
     ].join(' ').toLowerCase();
     return searchable.contains(query);

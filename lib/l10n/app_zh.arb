@@ -183,7 +183,15 @@
   },
   "badgeRefunded": "已到账",
   "@badgeRefunded": {
-    "description": "交易行徽标:退款/报销的钱已经到账"
+    "description": "交易行报销到账徽标及退款到账搜索词"
+  },
+  "badgePartialRefund": "部分退款",
+  "@badgePartialRefund": {
+    "description": "普通消费的已到账退款少于原消费金额"
+  },
+  "badgeFullRefund": "全额退款",
+  "@badgeFullRefund": {
+    "description": "普通消费的退款已全额到账"
   },
   "badgeReimbursable": "待报销",
   "@badgeReimbursable": {

@@ -109,6 +109,8 @@
   "commonBack": "Back",
   "commonProcessing": "Processing…",
   "badgeRefunded": "Received",
+  "badgePartialRefund": "Partial refund",
+  "badgeFullRefund": "Full refund",
   "badgeReimbursable": "Reimbursable",
   "reimbursementFilterName": "Reimbursement",
   "reimbursementFilterTitle": "Reimbursement status",

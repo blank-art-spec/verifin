@@ -343,6 +343,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get badgeRefunded => '已到账';
 
   @override
+  String get badgePartialRefund => '部分退款';
+
+  @override
+  String get badgeFullRefund => '全额退款';
+
+  @override
   String get badgeReimbursable => '待报销';
 
   @override

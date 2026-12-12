@@ -697,11 +697,23 @@ abstract class AppLocalizations {
   /// **'正在处理…'**
   String get commonProcessing;
 
-  /// 交易行徽标:退款/报销的钱已经到账
+  /// 交易行报销到账徽标及退款到账搜索词
   ///
   /// In zh, this message translates to:
   /// **'已到账'**
   String get badgeRefunded;
+
+  /// 普通消费的已到账退款少于原消费金额
+  ///
+  /// In zh, this message translates to:
+  /// **'部分退款'**
+  String get badgePartialRefund;
+
+  /// 普通消费的退款已全额到账
+  ///
+  /// In zh, this message translates to:
+  /// **'全额退款'**
+  String get badgeFullRefund;
 
   /// 交易行徽标:标记待报销
   ///

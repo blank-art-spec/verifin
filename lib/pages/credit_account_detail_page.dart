@@ -237,6 +237,7 @@ class _CreditAccountDetailPageState extends State<CreditAccountDetailPage> {
                       : entries)
                 TransactionTile(
                   e,
+                  settledRefundAmount: c.settledRefundAmounts[e.id],
                   accounts: c.accounts,
                   categories: c.categories,
                   tags: c.tags,

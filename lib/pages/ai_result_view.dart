@@ -300,6 +300,7 @@ class _TransactionsCard extends StatelessWidget {
         ),
         TransactionListCard(
           entries: entries,
+          settledRefundAmounts: controller.settledRefundAmounts,
           accounts: controller.accounts,
           categories: controller.categories,
           tags: controller.tags,

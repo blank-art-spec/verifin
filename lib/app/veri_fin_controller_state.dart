@@ -130,6 +130,7 @@ mixin _ControllerState on ChangeNotifier {
   // **新增派生视图字段必须同步在 [_invalidateDerivedViews] 置空**，
   // 漏加不会报错、只会返回过期缓存。
   List<LedgerEntry>? _entriesView;
+  Map<String, double>? _settledRefundAmountsView;
   List<CaptureEvent>? _captureEventsView;
   List<AutoCaptureRule>? _autoCaptureRulesView;
   List<Account>? _accountsView;
@@ -156,6 +157,7 @@ mixin _ControllerState on ChangeNotifier {
     _investmentQuoteSync?.reconcile(_investmentPortfolios);
     _statisticsProjection = null;
     _entriesView = null;
+    _settledRefundAmountsView = null;
     _captureEventsView = null;
     _autoCaptureRulesView = null;
     _accountsView = null;

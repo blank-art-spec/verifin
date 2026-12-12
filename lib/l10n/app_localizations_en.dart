@@ -361,6 +361,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get badgeRefunded => 'Received';
 
   @override
+  String get badgePartialRefund => 'Partial refund';
+
+  @override
+  String get badgeFullRefund => 'Full refund';
+
+  @override
   String get badgeReimbursable => 'Reimbursable';
 
   @override

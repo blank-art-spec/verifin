@@ -1622,6 +1622,10 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
         _entries.where((entry) => entry.bookId == _activeBookId),
       );
 
+  /// 交易行和搜索共用原币退款合计，避免逐行扫描全部退款。
+  Map<String, double> get settledRefundAmounts =>
+      _settledRefundAmountsView ??= settledRefundAmountsByExpense(entries);
+
   /// Read-only entries for cross-book widget previews.
   List<LedgerEntry> entriesForBook(String bookId) =>
       List<LedgerEntry>.unmodifiable(

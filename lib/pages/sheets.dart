@@ -343,6 +343,12 @@ Future<LedgerEntry?> showRefundExpensePickerSheet({
   required String baseCurrencyCode,
 }) {
   final l10n = AppLocalizations.of(context);
+  final controller = VeriFinScope.of(context);
+  final bookId = candidates.firstOrNull?.bookId;
+  final settledRefundAmounts =
+      bookId == null || bookId == controller.activeBook.id
+      ? controller.settledRefundAmounts
+      : settledRefundAmountsByExpense(controller.entriesForBook(bookId));
   return _showVeriModalSheet<LedgerEntry>(
     context: context,
     showDragHandle: true,
@@ -390,6 +396,7 @@ Future<LedgerEntry?> showRefundExpensePickerSheet({
                       final entry = candidates[index];
                       return TransactionTile(
                         entry,
+                        settledRefundAmount: settledRefundAmounts[entry.id],
                         key: ValueKey<String>(
                           'capture_refund_candidate_${entry.id}',
                         ),

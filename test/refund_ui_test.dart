@@ -6,11 +6,141 @@ import 'package:verifin/app/veri_fin_scope.dart';
 import 'package:verifin/local_storage/local_storage.dart';
 import 'package:verifin/pages/pending_refunds_page.dart';
 import 'package:verifin/pages/transaction_detail_page.dart';
+import 'package:verifin/pages/transactions_pages.dart' show TransactionsPage;
 
 import 'support/test_harness.dart';
 
 void main() {
   useTestDatabases();
+
+  testWidgets('消费行只累计已到账的原币退款，到账和撤销后同步更新', (tester) async {
+    final controller = await makeController();
+    final day = DateTime(2026, 7, 4);
+    controller.addEntry(
+      LedgerEntry(
+        id: 'usd',
+        bookId: controller.activeBook.id,
+        type: EntryType.expense,
+        amount: 100,
+        currencyCode: 'USD',
+        baseAmount: 720,
+        referenceBaseAmount: 720,
+        categoryId: 'dining',
+        accountId: '',
+        note: '午餐',
+        occurredAt: day,
+      ),
+    );
+    final last = controller.addRefund(
+      expenseId: 'usd',
+      amount: 70,
+      baseAmount: 490,
+      accountId: '',
+      initiatedAt: day,
+    )!;
+    await tester.binding.setSurfaceSize(const Size(393, 852));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      VeriFinScope(
+        controller: controller,
+        child: zhMaterialApp(home: const TransactionsPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('午餐'), findsOneWidget);
+    expect(find.text('部分退款'), findsNothing);
+    expect(find.text('全额退款'), findsNothing);
+    expect(find.text('退款中'), findsNothing);
+
+    controller.addRefund(
+      expenseId: 'usd',
+      amount: 30,
+      baseAmount: 210,
+      accountId: '',
+      initiatedAt: day,
+      settledAt: day,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('部分退款'), findsOneWidget);
+    expect(find.text('全额退款'), findsNothing);
+    expect(find.text('已到账'), findsNothing);
+
+    // 原币已全退，折算后仍差 20 元。
+    controller.setRefundSettled(last.id, day);
+    await tester.pumpAndSettle();
+    expect(find.text('全额退款'), findsOneWidget);
+    expect(find.text('部分退款'), findsNothing);
+
+    controller.setRefundSettled(last.id, null);
+    await tester.pumpAndSettle();
+    expect(find.text('部分退款'), findsOneWidget);
+    expect(find.text('全额退款'), findsNothing);
+  });
+
+  testWidgets('搜索部分和全额退款只命中对应消费，报销保留原标签', (tester) async {
+    final controller = await makeController();
+    final day = DateTime(2026, 7, 4);
+    void addExpense(String note, double refund, {bool reimbursable = false}) {
+      controller
+        ..addEntry(
+          LedgerEntry(
+            id: note,
+            bookId: controller.activeBook.id,
+            type: EntryType.expense,
+            amount: 100,
+            categoryId: 'dining',
+            accountId: '',
+            note: note,
+            occurredAt: day,
+            reimbursable: reimbursable,
+          ),
+        )
+        ..addRefund(
+          expenseId: note,
+          amount: refund,
+          accountId: '',
+          initiatedAt: day,
+          settledAt: day,
+        );
+    }
+
+    addExpense('午餐', 99.99);
+    addExpense('晚餐', 100);
+    addExpense('差旅', 40, reimbursable: true);
+    addExpense('住宿', 100, reimbursable: true);
+    await tester.pumpWidget(
+      VeriFinScope(
+        controller: controller,
+        child: zhMaterialApp(home: const TransactionsPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('部分退款'), findsOneWidget);
+    expect(find.text('全额退款'), findsOneWidget);
+    expect(find.text('待报销'), findsOneWidget);
+    expect(find.text('已到账'), findsOneWidget);
+
+    Future<void> search(String query) async {
+      await tester.enterText(
+        find.byKey(const Key('transaction_search_field')),
+        query,
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+    }
+
+    await search('部分退款');
+    expect(find.text('午餐'), findsOneWidget);
+    expect(find.text('晚餐'), findsNothing);
+    expect(find.text('差旅'), findsNothing);
+    await search('全额退款');
+    expect(find.text('晚餐'), findsOneWidget);
+    expect(find.text('午餐'), findsNothing);
+    expect(find.text('住宿'), findsNothing);
+    await search('已到账');
+    expect(find.text('午餐'), findsOneWidget);
+    expect(find.text('晚餐'), findsOneWidget);
+  });
 
   testWidgets('支出详情：退款先留在草稿，保存交易后原子落库并可重载', (WidgetTester tester) async {
     final store = LocalKeyValueStore();

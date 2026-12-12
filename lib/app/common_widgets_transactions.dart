@@ -2,6 +2,57 @@ part of 'common_widgets.dart';
 
 // 交易展示域：交易行、日期分组、交易列表卡。
 
+/// 交易行和关键词搜索共用同一个状态。报销沿用本位币净额，普通消费按原币判断。
+enum TransactionBadge {
+  pendingReimbursement,
+  reimbursed,
+  partialRefund,
+  fullRefund;
+
+  static TransactionBadge? forEntry(
+    LedgerEntry entry, {
+    String? baseCurrencyCode,
+    double? settledRefundAmount,
+  }) {
+    if (entry.type != EntryType.expense) return null;
+    final baseCode = baseCurrencyCode ?? entry.currencyCode;
+    if (entry.reimbursable) {
+      if (!isZeroCurrencyAmount(entry.netBaseAmount, baseCode)) {
+        return pendingReimbursement;
+      }
+      return entry.refundedBaseAmount > 0 ? reimbursed : null;
+    }
+
+    // 仅有历史汇总值的交易行仍可按本位币显示。两侧金额必须使用同一种货币。
+    final refunded = settledRefundAmount ?? entry.refundedBaseAmount;
+    if (refunded <= 0) return null;
+    final currency = settledRefundAmount == null
+        ? baseCode
+        : entry.currencyCode;
+    if (isZeroCurrencyAmount(refunded, currency)) return null;
+    final original = settledRefundAmount == null
+        ? entry.baseAmount
+        : entry.amount;
+    final remaining = original - refunded;
+    return remaining <= 0 || isZeroCurrencyAmount(remaining, currency)
+        ? fullRefund
+        : partialRefund;
+  }
+
+  String label(AppLocalizations l10n) => switch (this) {
+    pendingReimbursement => l10n.badgeReimbursable,
+    reimbursed => l10n.badgeRefunded,
+    partialRefund => l10n.badgePartialRefund,
+    fullRefund => l10n.badgeFullRefund,
+  };
+
+  Color color(BuildContext context) => switch (this) {
+    pendingReimbursement => veriRoyal,
+    partialRefund => veriSemantic(context, veriBlue),
+    reimbursed || fullRefund => veriSemantic(context, veriIncome),
+  };
+}
+
 class TransactionTile extends StatelessWidget {
   const TransactionTile(
     this.entry, {
@@ -15,6 +66,7 @@ class TransactionTile extends StatelessWidget {
     this.selected = false,
     this.showDate = false,
     this.baseCurrencyCode,
+    this.settledRefundAmount,
     this.runningBalance,
   });
 
@@ -36,6 +88,9 @@ class TransactionTile extends StatelessWidget {
   /// 日期已在头部，保持关（默认）。
   final bool showDate;
   final String? baseCurrencyCode;
+
+  /// 该笔消费已到账的原币退款合计，独立于汇率和实际入账账户的币种。
+  final double? settledRefundAmount;
 
   /// 该账户在这笔交易之后的余额（调用方按偏好决定是否传入）；为 null 时不显示。
   final double? runningBalance;
@@ -66,6 +121,11 @@ class TransactionTile extends StatelessWidget {
     final category = categoryById(entry.categoryId, categories);
     final noneLabel = AppLocalizations.of(context).noAccountLabel;
     final amountColor = colorForType(context, entry.type);
+    final badge = TransactionBadge.forEntry(
+      entry,
+      baseCurrencyCode: baseCurrencyCode,
+      settledRefundAmount: settledRefundAmount,
+    );
     final fromAccount = _accountByExactId(accounts, entry.accountId);
     final toAccount = _accountByExactId(accounts, entry.toAccountId ?? '');
     final amountText = switch (entry.type) {
@@ -150,6 +210,38 @@ class TransactionTile extends StatelessWidget {
         alpha: veriUnifiedDesignPreview ? 0.62 : 0.46,
       ),
     );
+    final titleStyle = Theme.of(
+      context,
+    ).textTheme.titleLarge?.copyWith(fontSize: 13, fontWeight: FontWeight.w700);
+    final title = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        if (entry.type != EntryType.refund && parentPrefix.isNotEmpty) ...[
+          Flexible(
+            flex: 3,
+            child: Text(
+              parentPrefix,
+              maxLines: 1,
+              softWrap: false,
+              overflow: TextOverflow.ellipsis,
+              style: titleStyle,
+            ),
+          ),
+          Text(' · ', style: titleStyle),
+        ],
+        Flexible(
+          flex: 7,
+          child: Text(
+            entry.type == EntryType.refund
+                ? AppLocalizations.of(context).entryTypeRefund
+                : category.label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: titleStyle,
+          ),
+        ),
+      ],
+    );
 
     return Material(
       color: selected ? veriRoyal.withValues(alpha: 0.08) : Colors.transparent,
@@ -187,68 +279,21 @@ class TransactionTile extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Row(
-                      children: <Widget>[
-                        if (entry.type != EntryType.refund &&
-                            parentPrefix.isNotEmpty) ...<Widget>[
-                          Flexible(
-                            flex: 3,
-                            child: Text(
-                              parentPrefix,
-                              maxLines: 1,
-                              softWrap: false,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.titleLarge
-                                  ?.copyWith(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                            ),
-                          ),
-                          Text(
-                            ' · ',
-                            style: Theme.of(context).textTheme.titleLarge
-                                ?.copyWith(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
-                                ),
+                    if (badge == null)
+                      title
+                    else
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 2,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: <Widget>[
+                          title,
+                          _EntryBadge(
+                            text: badge.label(AppLocalizations.of(context)),
+                            color: badge.color(context),
                           ),
                         ],
-                        Flexible(
-                          flex: 7,
-                          child: Text(
-                            entry.type == EntryType.refund
-                                ? AppLocalizations.of(context).entryTypeRefund
-                                : category.label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.titleLarge
-                                ?.copyWith(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                          ),
-                        ),
-                        // 与交易列表的报销筛选同一口径、互斥：还等着钱回来的显示
-                        // 「待报销」，钱已经到账的显示「已到账」。
-                        if (entry.reimbursable &&
-                            !isZeroCurrencyAmount(
-                              entry.netBaseAmount,
-                              baseCurrencyCode ?? entry.currencyCode,
-                            ))
-                          _EntryBadge(
-                            text: AppLocalizations.of(
-                              context,
-                            ).badgeReimbursable,
-                            color: veriRoyal,
-                          )
-                        else if (entry.refundedAmount > 0)
-                          _EntryBadge(
-                            text: AppLocalizations.of(context).badgeRefunded,
-                            color: veriSemantic(context, veriIncome),
-                          ),
-                      ],
-                    ),
+                      ),
                     const SizedBox(height: 2),
                     Row(
                       children: <Widget>[
@@ -360,7 +405,7 @@ class TransactionTile extends StatelessWidget {
   }
 }
 
-/// 交易行上的小徽标（待报销 / 已退款）。
+/// 交易行上的报销或退款徽标。
 class _EntryBadge extends StatelessWidget {
   const _EntryBadge({required this.text, required this.color});
 
@@ -370,7 +415,6 @@ class _EntryBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.only(left: 6),
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.14),
@@ -488,6 +532,7 @@ class TransactionListCard extends StatelessWidget {
     this.selectionMode = false,
     this.selectedIds = const <String>{},
     this.baseCurrencyCode,
+    this.settledRefundAmounts = const <String, double>{},
     this.balanceAfterEntry,
   });
 
@@ -502,6 +547,7 @@ class TransactionListCard extends StatelessWidget {
   final bool selectionMode;
   final Set<String> selectedIds;
   final String? baseCurrencyCode;
+  final Map<String, double> settledRefundAmounts;
 
   /// 交易 id → 该账户在这笔之后的余额；为 null 时行内不显示逐笔结余。
   final Map<String, double>? balanceAfterEntry;
@@ -520,6 +566,7 @@ class TransactionListCard extends StatelessWidget {
               selectionMode: selectionMode && item.$2.type != EntryType.refund,
               selected: selectedIds.contains(item.$2.id),
               baseCurrencyCode: baseCurrencyCode,
+              settledRefundAmount: settledRefundAmounts[item.$2.id],
               runningBalance: balanceAfterEntry?[item.$2.id],
               onTap: onEntryTap == null ? null : () => onEntryTap!(item.$2),
               onLongPress: onEntryLongPress == null

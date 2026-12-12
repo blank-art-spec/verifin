@@ -526,6 +526,7 @@ class _ImportPreviewPageState extends State<ImportPreviewPage> {
     final accounts = _mergedAccounts(existingAccounts);
     final categories = _mergedCategories(existingCategories);
 
+    final settledRefundAmounts = settledRefundAmountsByExpense(_entries);
     final displayGroups = groupEntriesByDate(
       _rootEntries.map(_resolved).toList(growable: false),
     );
@@ -714,6 +715,7 @@ class _ImportPreviewPageState extends State<ImportPreviewPage> {
                             : 0.5,
                         child: TransactionListCard(
                           entries: group.entries,
+                          settledRefundAmounts: settledRefundAmounts,
                           accounts: accounts,
                           categories: categories,
                           baseCurrencyCode:

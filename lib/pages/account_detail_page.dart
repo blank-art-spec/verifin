@@ -420,6 +420,8 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
                                   .map(
                                     (entry) => TransactionTile(
                                       entry,
+                                      settledRefundAmount: controller
+                                          .settledRefundAmounts[entry.id],
                                       accounts: controller.accounts,
                                       categories: controller.categories,
                                       tags: controller.tags,
@@ -1609,6 +1611,8 @@ class AccountReportPage extends StatelessWidget {
                           .map(
                             (entry) => TransactionTile(
                               entry,
+                              settledRefundAmount:
+                                  controller.settledRefundAmounts[entry.id],
                               accounts: controller.accounts,
                               categories: controller.categories,
                               tags: controller.tags,

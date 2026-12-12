@@ -185,6 +185,7 @@ class AccountFundingSection extends StatelessWidget {
             for (final entry in entries.take(3))
               TransactionTile(
                 entry,
+                settledRefundAmount: controller.settledRefundAmounts[entry.id],
                 accounts: controller.accounts,
                 categories: controller.categories,
                 tags: controller.tags,

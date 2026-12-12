@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:verifin/app/amount_format.dart' as amount_format;
 import 'package:verifin/app/common_widgets.dart';
 import 'package:verifin/app/models.dart';
+import 'package:verifin/l10n/app_localizations.dart';
 
 import 'support/test_harness.dart';
 
@@ -95,6 +96,43 @@ void main() {
     await pumpTile(tester, entry());
     expect(find.text('食品餐饮'), findsOneWidget);
     expect(find.text('午餐'), findsOneWidget);
+  });
+
+  testWidgets('窄屏英文消费行按原币区分退款，折算净额归零也不提前显示全退', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(320, 640));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final expense = entry().copyWith(
+      currencyCode: 'USD',
+      baseAmount: 210,
+      refundedBaseAmount: 210,
+    );
+    Future<void> showRefund(double settled) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: TransactionTile(
+              expense,
+              accounts: [account],
+              categories: categories,
+              baseCurrencyCode: 'CNY',
+              settledRefundAmount: settled,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    }
+
+    await showRefund(29.99);
+    expect(find.text('Partial refund'), findsOneWidget);
+    expect(find.text('Full refund'), findsNothing);
+    await showRefund(30);
+    expect(find.text('Full refund'), findsOneWidget);
+    expect(find.text('Partial refund'), findsNothing);
   });
 
   testWidgets('无备注时副行不回退账户名（账户名只在右侧标签出现一次）', (tester) async {

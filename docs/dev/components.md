@@ -237,7 +237,7 @@ Veri Fin 已有的**可复用 widget / 弹窗 helper / 对话框 / 纯函数**�
 
 | 名称 | 类型 | 位置 | 用途 |
 |---|---|---|---|
-| `TransactionTile` | Widget | `common_widgets.dart` | 单条交易行（图标+分类+时间/备注+金额+账户 pill+待报销/已退款徽标，多选态内建）；跨账户已到账退款显示「退款」与正向金额。副行的跨币种换算**只在两端币种不同时**渲染（同币种两端的换算整条是重复信息），`forceUnit: true` 只留给真正同屏出现第二个币种的换算字段，「显示逐笔结余」的余额走 `formatUserMoney` 不带单位 |
+| `TransactionTile` | Widget | `common_widgets.dart` | 单条交易行（图标、分类、时间、备注、金额、账户及状态，支持多选）。`TransactionBadge.forEntry` 供交易行与搜索共用，普通消费按 `settledRefundAmount` 显示「部分退款」或「全额退款」，报销保留「待报销」或「已到账」。跨账户已到账退款显示「退款」与正向金额。副行的跨币种换算**只在两端币种不同时**渲染，`forceUnit: true` 只留给真正同屏出现第二个币种的换算字段，「显示逐笔结余」的余额走 `formatUserMoney` 不带单位 |
 | `TransactionListCard` | Widget | `common_widgets.dart` | 交易列表卡（多条 `TransactionTile` + 分隔线） |
 | `showEntrySourceEvidenceSheet` | Sheet helper | `sheets.dart` | 交易详情的只读来源证据弹层：来源、交易号、可信时间精度、记账日、金额和商户；使用统一实色弹层外壳 |
 | `DateGroupHeader` | Widget | `common_widgets.dart` | 日期分组小标题（日期+今天/昨天+当日合计） |
@@ -318,6 +318,7 @@ Veri Fin 已有的**可复用 widget / 弹窗 helper / 对话框 / 纯函数**�
 | 信用类账户 | `credit_card.dart` | `nextDueDate` `daysUntilDue` `nextStatementDate` `billingStatementDateForExpense` `currentBillingCycle` `billingCycleIdFor` `billingCycleIdForWindow` `creditDueDate` `usedCredit` `availableCredit` `billingCycleExpense` `creditStatementOverview` `buildCreditCycleOverview` `normalizedStatementStatus`；`billingStatementDateForExpense` 将出账日当天消费归入下一期，`currentBillingCycle` 为出账日至次月出账日前一天的闭区间，`billingCycleIdForWindow` 以区间结束日的次日编码目标出账日；`billingCycleIdFor` 保留显式账期优先，不改交易日期；卡号 `cardLast4Of`（在 `models.dart`） |
 | 记账自动识别 | `category_suggest.dart` | `suggestEntry`（推断类型/分类/标签/备注）；`EntrySuggestion`；`lastUsedAccountIdForCategory`（该分类上次用过的账户，记账页在自动识别开启时用它预选账户） |
 | 多币种草稿缩放 | `entry_currency_draft.dart` | `scaleDependentCurrencyAmount`——手工/导入/旧数据或固定周期规则改原币金额时保持既有结算比例，并按目标币种规整 |
+| 退款进度 | `ledger_math.dart` | `settledRefundAmountsByExpense` 在单个账本内按原支出汇总已到账原币金额。交易列表用 `controller.settledRefundAmounts`，导入预览单独汇总草稿。按日期和账户筛选前计算，避免漏掉跨月或跨账户退款。 |
 | 账目数据校验 | `ledger_data_validation.dart` | `validateLedgerEntries` `LedgerDataValidationIssue`——交易聚合、账单导入和备份恢复共用的三层金额/退款/引用校验 |
 | AI 对话查询工具 | `ai/ledger_query.dart`、`ai/ai_query_tool.dart`、`ai/ai_tool_schema.dart` | 通用交易筛选 `queryLedgerEntries`（`LedgerQuery`）；只读工具协议 `AiQueryTool` + `AiToolContext`（含 `currencyDisplay`：单位口径由聊天页注入，**工具层不读 `amount_format` 全局闸门**）+ `AiToolResult` + `AiResultDisplay`（sealed）+ typed Schema + 注册表 `buildAiQueryTools`（**新增分析工具在此登记，并更新 `ai-tools.md`**） |
 | AI Agent 引擎 | `ai/ai_agent_engine.dart`、`ai/ai_native_tool_protocol.dart`、`ai/ai_prompt_tool_protocol.dart` | 双协议只读 Agent 状态机（结构化 `AiAgentMessage` / `AiAgentEvent`）；原生 Tool Calls 与兼容标记协议共用工具执行、轮次和重试边界；结构化传输入口为 `aiAgentStream` / `aiAgentComplete` |

@@ -172,6 +172,8 @@ class HomePage extends StatelessWidget {
                   for (final item in recentEntries.indexed) ...<Widget>[
                     TransactionTile(
                       item.$2,
+                      settledRefundAmount:
+                          controller.settledRefundAmounts[item.$2.id],
                       accounts: controller.accounts,
                       categories: controller.categories,
                       tags: controller.tags,
