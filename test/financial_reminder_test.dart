@@ -180,6 +180,35 @@ void main() {
       ],
     );
 
+    test('提前一天在还款日前就能排期，错过设定时刻后不在还款日补发', () {
+      final repaymentOnly = settings.copyWith(
+        statementDateEnabled: false,
+        defaultRepaymentAdvanceDays: 1,
+        hour: 21,
+        minute: 0,
+      );
+      // 正式账单在 10 月 13 日到期，每次同步都用当时的账单重新计算。
+      final trigger = DateTime(2026, 10, 12, 21);
+      for (final now in [
+        DateTime(2026, 10, 10),
+        DateTime(2026, 10, 12, 16, 15),
+        trigger,
+        DateTime(2026, 10, 13),
+      ]) {
+        final dates = buildCreditDateReminders(
+          snapshot: withBothDates(now: now),
+          settings: repaymentOnly,
+          now: now,
+        );
+        if (now.isBefore(trigger)) {
+          expect(dates.single.type, CreditDateReminderType.repayment);
+          expect(dates.single.scheduledAt, trigger);
+        } else {
+          expect(dates, isEmpty);
+        }
+      }
+    });
+
     test('自定义时刻只覆盖本账户还款，未设日期时仍在还款日当天', () {
       final now = DateTime(2026, 9, 27);
       final snapshot = withBothDates(now: now);
