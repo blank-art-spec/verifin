@@ -93,10 +93,15 @@ void main() {
     );
   }
 
-  testWidgets('标题展示分类层级：父级与末级都在', (tester) async {
+  testWidgets('交易标题只展示选中的分类，直接选顶级分类时保留其名称', (tester) async {
     await pumpTile(tester, entry());
-    expect(find.text('食品餐饮'), findsOneWidget);
+    expect(find.text('食品餐饮'), findsNothing);
     expect(find.text('午餐'), findsOneWidget);
+    expect(find.text(' · '), findsNothing);
+
+    await pumpTile(tester, entry(categoryId: 'food'));
+    expect(find.text('食品餐饮'), findsOneWidget);
+    expect(find.text('午餐'), findsNothing);
   });
 
   testWidgets('最近交易按行分配宽度，长账户名不截断短分类，长备注可以另起一行', (tester) async {
@@ -121,7 +126,8 @@ void main() {
         ),
       );
       expect(tester.takeException(), isNull);
-      for (final label in ['食品餐饮', '午餐', note]) {
+      expect(find.text('食品餐饮'), findsNothing);
+      for (final label in ['午餐', note]) {
         final paragraph = tester.renderObject<RenderParagraph>(
           find.text(label),
         );

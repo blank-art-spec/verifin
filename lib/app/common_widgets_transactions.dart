@@ -116,6 +116,7 @@ class TransactionTile extends StatelessWidget {
     return extra > 0 ? '$shown +$extra' : shown;
   }
 
+  /// 根据当前交易生成列表行，[context] 提供主题样式和本地化文案。
   @override
   Widget build(BuildContext context) {
     final category = categoryById(entry.categoryId, categories);
@@ -185,12 +186,6 @@ class TransactionTile extends StatelessWidget {
       ?accountAmountText,
       ?baseAmountText,
     ].join(' · ');
-    // 分类层级：父级链（由近及远反转成「祖 · 父」）作前缀，末级优先保留。
-    // 无父（顶级 / 转账 / 悬空占位）时 ancestors 为空、不加前缀。
-    final parentPrefix = ancestorIds(
-      categories,
-      entry.categoryId,
-    ).reversed.map((id) => categoryById(id, categories).label).join(' · ');
     // 副行时间：平铺列表（showDate）按今天/今年/往年智能展示，否则只给时分。
     final stamp =
         showDate || entry.occurredAtPrecision == OccurredAtPrecision.date
@@ -213,8 +208,8 @@ class TransactionTile extends StatelessWidget {
     final titleStyle = Theme.of(
       context,
     ).textTheme.titleLarge?.copyWith(fontSize: 13, fontWeight: FontWeight.w700);
-    // 末级按实际字宽占位，短名称让出的空间全部留给父级。超长末级仍给父级留出位置。
-    final leaf = Text(
+    // 直接显示交易选中的分类，顶级和子分类共用同一规则，退款保留专用标题。
+    final title = Text(
       entry.type == EntryType.refund
           ? AppLocalizations.of(context).entryTypeRefund
           : category.label,
@@ -222,30 +217,6 @@ class TransactionTile extends StatelessWidget {
       overflow: TextOverflow.ellipsis,
       style: titleStyle,
     );
-    final title = entry.type == EntryType.refund || parentPrefix.isEmpty
-        ? leaf
-        : LayoutBuilder(
-            builder: (context, constraints) => Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Flexible(
-                  child: Text(
-                    parentPrefix,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: titleStyle,
-                  ),
-                ),
-                Text(' · ', style: titleStyle),
-                ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: constraints.maxWidth * 0.7,
-                  ),
-                  child: leaf,
-                ),
-              ],
-            ),
-          );
 
     return Material(
       color: selected ? veriRoyal.withValues(alpha: 0.08) : Colors.transparent,
