@@ -185,7 +185,7 @@ class TransactionTile extends StatelessWidget {
       ?accountAmountText,
       ?baseAmountText,
     ].join(' · ');
-    // 分类层级：父级链（由近及远反转成「祖 · 父」）作淡色前缀，末级加粗单独渲染。
+    // 分类层级：父级链（由近及远反转成「祖 · 父」）作前缀，末级优先保留。
     // 无父（顶级 / 转账 / 悬空占位）时 ancestors 为空、不加前缀。
     final parentPrefix = ancestorIds(
       categories,
@@ -213,35 +213,39 @@ class TransactionTile extends StatelessWidget {
     final titleStyle = Theme.of(
       context,
     ).textTheme.titleLarge?.copyWith(fontSize: 13, fontWeight: FontWeight.w700);
-    final title = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        if (entry.type != EntryType.refund && parentPrefix.isNotEmpty) ...[
-          Flexible(
-            flex: 3,
-            child: Text(
-              parentPrefix,
-              maxLines: 1,
-              softWrap: false,
-              overflow: TextOverflow.ellipsis,
-              style: titleStyle,
-            ),
-          ),
-          Text(' · ', style: titleStyle),
-        ],
-        Flexible(
-          flex: 7,
-          child: Text(
-            entry.type == EntryType.refund
-                ? AppLocalizations.of(context).entryTypeRefund
-                : category.label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: titleStyle,
-          ),
-        ),
-      ],
+    // 末级按实际字宽占位，短名称让出的空间全部留给父级。超长末级仍给父级留出位置。
+    final leaf = Text(
+      entry.type == EntryType.refund
+          ? AppLocalizations.of(context).entryTypeRefund
+          : category.label,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: titleStyle,
     );
+    final title = entry.type == EntryType.refund || parentPrefix.isEmpty
+        ? leaf
+        : LayoutBuilder(
+            builder: (context, constraints) => Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    parentPrefix,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: titleStyle,
+                  ),
+                ),
+                Text(' · ', style: titleStyle),
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: constraints.maxWidth * 0.7,
+                  ),
+                  child: leaf,
+                ),
+              ],
+            ),
+          );
 
     return Material(
       color: selected ? veriRoyal.withValues(alpha: 0.08) : Colors.transparent,
@@ -275,127 +279,145 @@ class TransactionTile extends StatelessWidget {
                 size: 28,
               ),
               const SizedBox(width: 10),
+              // 两行分别分配宽度，长账户名和跨币种换算不再压缩首行分类。
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    if (badge == null)
-                      title
-                    else
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 2,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: <Widget>[
-                          title,
-                          _EntryBadge(
-                            text: badge.label(AppLocalizations.of(context)),
-                            color: badge.color(context),
-                          ),
-                        ],
-                      ),
-                    const SizedBox(height: 2),
-                    Row(
-                      children: <Widget>[
-                        Text(stamp, style: subStyle),
-                        if (entry.note.isNotEmpty) ...<Widget>[
-                          Text(' · ', style: subStyle),
-                          Flexible(
-                            child: Text(
-                              entry.note,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: subStyle,
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final width = constraints.maxWidth;
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: badge == null
+                                  ? title
+                                  : Wrap(
+                                      spacing: 6,
+                                      runSpacing: 2,
+                                      crossAxisAlignment:
+                                          WrapCrossAlignment.center,
+                                      children: <Widget>[
+                                        title,
+                                        _EntryBadge(
+                                          text: badge.label(
+                                            AppLocalizations.of(context),
+                                          ),
+                                          color: badge.color(context),
+                                        ),
+                                      ],
+                                    ),
                             ),
-                          ),
-                        ],
-                        if (runningBalanceText != null)
-                          Flexible(
-                            child: Padding(
-                              padding: const EdgeInsets.only(left: 6),
-                              child: Text(
-                                runningBalanceText,
-                                maxLines: 1,
-                                softWrap: false,
-                                overflow: TextOverflow.ellipsis,
-                                style: subStyle?.copyWith(
-                                  fontWeight: FontWeight.w600,
+                            const SizedBox(width: 8),
+                            ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxWidth: width * 0.55,
+                              ),
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  amountText,
+                                  style: Theme.of(context).textTheme.titleLarge
+                                      ?.copyWith(
+                                        color: amountColor,
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w800,
+                                      ),
                                 ),
                               ),
                             ),
-                          ),
-                        if (tagLabels.isNotEmpty)
-                          Flexible(
-                            child: Padding(
-                              padding: const EdgeInsets.only(left: 6),
-                              child: Text(
-                                _tagSuffix(tagLabels),
-                                maxLines: 1,
-                                softWrap: false,
-                                overflow: TextOverflow.ellipsis,
-                                style: subStyle?.copyWith(
-                                  color: veriRoyal.withValues(alpha: 0.7),
-                                  fontWeight: FontWeight.w600,
+                          ],
+                        ),
+                        const SizedBox(height: 3),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Wrap(
+                                spacing: 5,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  Text(stamp, style: subStyle),
+                                  if (entry.note.isNotEmpty)
+                                    Text(
+                                      entry.note,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: subStyle,
+                                    ),
+                                  if (runningBalanceText != null)
+                                    Text(
+                                      runningBalanceText,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: subStyle?.copyWith(
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  if (tagLabels.isNotEmpty)
+                                    Text(
+                                      _tagSuffix(tagLabels),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: subStyle?.copyWith(
+                                        color: veriRoyal.withValues(alpha: 0.7),
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxWidth: width * 0.5,
+                              ),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 1,
+                                ),
+                                decoration: BoxDecoration(
+                                  border: Border.all(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurface
+                                        .withValues(alpha: 0.14),
+                                  ),
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Text(
+                                  accountLabel,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.labelSmall
+                                      ?.copyWith(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .onSurface
+                                            .withValues(alpha: 0.46),
+                                      ),
                                 ),
                               ),
                             ),
+                          ],
+                        ),
+                        if (conversionText.isNotEmpty) ...<Widget>[
+                          const SizedBox(height: 3),
+                          Text(
+                            conversionText,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(
+                                  color: Theme.of(context).colorScheme.onSurface
+                                      .withValues(alpha: 0.42),
+                                ),
                           ),
+                        ],
                       ],
-                    ),
-                  ],
+                    );
+                  },
                 ),
-              ),
-              const SizedBox(width: 12),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: <Widget>[
-                  Text(
-                    amountText,
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      color: amountColor,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 7,
-                      vertical: 1,
-                    ),
-                    decoration: BoxDecoration(
-                      border: Border.all(
-                        color: Theme.of(
-                          context,
-                        ).colorScheme.onSurface.withValues(alpha: 0.14),
-                      ),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      accountLabel,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: Theme.of(
-                          context,
-                        ).colorScheme.onSurface.withValues(alpha: 0.46),
-                      ),
-                    ),
-                  ),
-                  if (conversionText.isNotEmpty) ...<Widget>[
-                    const SizedBox(height: 3),
-                    Text(
-                      conversionText,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: Theme.of(
-                          context,
-                        ).colorScheme.onSurface.withValues(alpha: 0.42),
-                      ),
-                    ),
-                  ],
-                ],
               ),
             ],
           ),

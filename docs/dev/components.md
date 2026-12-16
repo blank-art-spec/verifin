@@ -237,7 +237,7 @@ Veri Fin 已有的**可复用 widget / 弹窗 helper / 对话框 / 纯函数**�
 
 | 名称 | 类型 | 位置 | 用途 |
 |---|---|---|---|
-| `TransactionTile` | Widget | `common_widgets.dart` | 单条交易行（图标、分类、时间、备注、金额、账户及状态，支持多选）。`TransactionBadge.forEntry` 供交易行与搜索共用，普通消费按 `settledRefundAmount` 显示「部分退款」或「全额退款」，报销保留「待报销」或「已到账」。跨账户已到账退款显示「退款」与正向金额。副行的跨币种换算**只在两端币种不同时**渲染，`forceUnit: true` 只留给真正同屏出现第二个币种的换算字段，「显示逐笔结余」的余额走 `formatUserMoney` 不带单位 |
+| `TransactionTile` | Widget | `common_widgets.dart` | 单条交易行（图标、分类、时间、备注、金额、账户及状态，支持多选）。分类与金额单独排版，末级按内容占宽，剩余宽度给父级。时间、备注、余额和标签可分行，账户名最多占内容区一半，换算另起一行。`TransactionBadge.forEntry` 供交易行与搜索共用，普通消费按 `settledRefundAmount` 显示「部分退款」或「全额退款」，报销保留「待报销」或「已到账」。跨账户已到账退款显示「退款」与正向金额。副行的跨币种换算**只在两端币种不同时**渲染，`forceUnit: true` 只留给真正同屏出现第二个币种的换算字段，「显示逐笔结余」的余额走 `formatUserMoney` 不带单位 |
 | `TransactionListCard` | Widget | `common_widgets.dart` | 交易列表卡（多条 `TransactionTile` + 分隔线） |
 | `showEntrySourceEvidenceSheet` | Sheet helper | `sheets.dart` | 交易详情的只读来源证据弹层：来源、交易号、可信时间精度、记账日、金额和商户；使用统一实色弹层外壳 |
 | `DateGroupHeader` | Widget | `common_widgets.dart` | 日期分组小标题（日期+今天/昨天+当日合计） |

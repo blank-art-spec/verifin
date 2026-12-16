@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:verifin/app/amount_format.dart' as amount_format;
 import 'package:verifin/app/common_widgets.dart';
@@ -96,6 +97,41 @@ void main() {
     await pumpTile(tester, entry());
     expect(find.text('食品餐饮'), findsOneWidget);
     expect(find.text('午餐'), findsOneWidget);
+  });
+
+  testWidgets('最近交易按行分配宽度，长账户名不截断短分类，长备注可以另起一行', (tester) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    const note = '京东生鲜超市';
+    for (final width in [393.0, 320.0]) {
+      await tester.binding.setSurfaceSize(Size(width, 852));
+      await tester.pumpWidget(
+        zhMaterialApp(
+          home: Scaffold(
+            // 预留首页和卡片左右边距，按实际显示空间检查省略号。
+            body: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 30),
+              child: TransactionTile(
+                entry(note: note),
+                accounts: [account.copyWith(name: '中国银行信用卡·人民币')],
+                categories: categories,
+                showDate: true,
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      for (final label in ['食品餐饮', '午餐', note]) {
+        final paragraph = tester.renderObject<RenderParagraph>(
+          find.text(label),
+        );
+        expect(
+          paragraph.didExceedMaxLines,
+          isFalse,
+          reason: '宽度 $width 时应完整显示 $label',
+        );
+      }
+    }
   });
 
   testWidgets('窄屏英文消费行按原币区分退款，折算净额归零也不提前显示全退', (tester) async {
