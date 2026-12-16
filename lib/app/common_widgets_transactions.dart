@@ -116,6 +116,43 @@ class TransactionTile extends StatelessWidget {
     return extra > 0 ? '$shown +$extra' : shown;
   }
 
+  /// 将分类 [title] 与交易状态 [badge] 排在一起，[context] 提供标签文案和主题色。
+  ///
+  /// 退款标签紧跟实际分类宽度。长分类先省略，窄屏或大字号时才缩小标签，
+  /// 为分类保留可读空间。报销状态仍沿用原有的换行规则。
+  Widget _titleWithBadge(
+    BuildContext context,
+    Text title,
+    TransactionBadge? badge,
+  ) {
+    if (badge == null) return title;
+    final label = _EntryBadge(
+      text: badge.label(AppLocalizations.of(context)),
+      color: badge.color(context),
+    );
+    if (badge != TransactionBadge.partialRefund &&
+        badge != TransactionBadge.fullRefund) {
+      return Wrap(
+        spacing: 6,
+        runSpacing: 2,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [title, label],
+      );
+    }
+    return LayoutBuilder(
+      builder: (context, constraints) => Row(
+        children: [
+          Flexible(child: title),
+          const SizedBox(width: 6),
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.6),
+            child: FittedBox(fit: BoxFit.scaleDown, child: label),
+          ),
+        ],
+      ),
+    );
+  }
+
   /// 根据当前交易生成列表行，[context] 提供主题样式和本地化文案。
   @override
   Widget build(BuildContext context) {
@@ -261,23 +298,7 @@ class TransactionTile extends StatelessWidget {
                         Row(
                           children: [
                             Expanded(
-                              child: badge == null
-                                  ? title
-                                  : Wrap(
-                                      spacing: 6,
-                                      runSpacing: 2,
-                                      crossAxisAlignment:
-                                          WrapCrossAlignment.center,
-                                      children: <Widget>[
-                                        title,
-                                        _EntryBadge(
-                                          text: badge.label(
-                                            AppLocalizations.of(context),
-                                          ),
-                                          color: badge.color(context),
-                                        ),
-                                      ],
-                                    ),
+                              child: _titleWithBadge(context, title, badge),
                             ),
                             const SizedBox(width: 8),
                             ConstrainedBox(

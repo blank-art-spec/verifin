@@ -140,6 +140,45 @@ void main() {
     }
   });
 
+  testWidgets('部分退款和全额退款都紧跟分类右侧，长分类在窄屏也不挤掉标签', (tester) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    for (final width in [393.0, 320.0]) {
+      await tester.binding.setSurfaceSize(Size(width, 852));
+      for (final (name, settled, label) in [
+        ('午餐', 10.0, '部分退款'),
+        ('淘宝购物日用百货及厨房用品', 30.0, '全额退款'),
+      ]) {
+        await tester.pumpWidget(
+          zhMaterialApp(
+            home: Scaffold(
+              body: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 30),
+                child: TransactionTile(
+                  entry(),
+                  accounts: [account],
+                  categories: [
+                    categories.first,
+                    categories.last.copyWith(label: name),
+                  ],
+                  settledRefundAmount: settled,
+                ),
+              ),
+            ),
+          ),
+        );
+        expect(tester.takeException(), isNull);
+        final categoryRect = tester.getRect(find.text(name));
+        final badgeRect = tester.getRect(find.text(label));
+        expect(badgeRect.center.dy, closeTo(categoryRect.center.dy, 1));
+        // 间距包含分类与标签的空隙以及标签内部左边距。
+        expect(
+          badgeRect.left - categoryRect.right,
+          inInclusiveRange(6.0, 13.0),
+        );
+      }
+    }
+  });
+
   testWidgets('窄屏英文消费行按原币区分退款，折算净额归零也不提前显示全退', (tester) async {
     await tester.binding.setSurfaceSize(const Size(320, 640));
     addTearDown(() => tester.binding.setSurfaceSize(null));
