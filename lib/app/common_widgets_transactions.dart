@@ -108,7 +108,7 @@ class TransactionTile extends StatelessWidget {
   }
 
   /// 标签副行文案：最多展示前 2 个标签名（`#出差 #报销`），更多的收成 `+N`。
-  /// 备注太长时整段会被 [TextOverflow.ellipsis] 截断，避免撑爆一行。
+  /// 标签太长时整段会被 [TextOverflow.ellipsis] 截断，避免撑爆一行。
   static String _tagSuffix(List<String> labels) {
     const maxShown = 2;
     final shown = labels.take(maxShown).map((label) => '#$label').join(' ');
@@ -151,6 +151,29 @@ class TransactionTile extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  /// 判断时间与折算金额能否同行。[context] 提供文字方向和用户字号，
+  /// [width] 是扣除图标后的实际宽度，[style] 与副行一致。[stamp] 和
+  /// [conversion] 分别为已格式化的时间、金额，额外给账户至少留四个汉字的宽度。
+  bool _fitsConversion({
+    required BuildContext context,
+    required double width,
+    required TextStyle? style,
+    required String stamp,
+    required String conversion,
+  }) {
+    final painter = TextPainter(
+      text: TextSpan(text: '$stamp · $conversion', style: style),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final accountSpace =
+        MediaQuery.textScalerOf(context).scale(style?.fontSize ?? 12) * 4;
+    final fits = painter.width + 6 + accountSpace <= width;
+    painter.dispose();
+    return fits;
   }
 
   /// 根据当前交易生成列表行，[context] 提供主题样式和本地化文案。
@@ -217,7 +240,7 @@ class TransactionTile extends StatelessWidget {
             baseCurrencyCode != entry.currencyCode &&
             baseCurrencyCode != fromAccount?.currencyCode &&
             entry.referenceBaseAmount != null
-        ? '${formatUserMoney(entry.referenceBaseAmount!, baseCurrencyCode!, forceUnit: true)} · ${AppLocalizations.of(context).exchangeRateValue(formatRateValue(entry.referenceBaseAmount! / entry.amount))}'
+        ? '≈ ${formatUserMoney(entry.referenceBaseAmount!, baseCurrencyCode!, forceUnit: true)}'
         : null;
     final conversionText = <String>[
       ?accountAmountText,
@@ -287,11 +310,24 @@ class TransactionTile extends StatelessWidget {
                 size: 28,
               ),
               const SizedBox(width: 10),
-              // 两行分别分配宽度，长账户名和跨币种换算不再压缩首行分类。
+              // 各行分别分配宽度，长账户名和跨币种换算不再压缩首行分类。
               Expanded(
                 child: LayoutBuilder(
                   builder: (context, constraints) {
                     final width = constraints.maxWidth;
+                    // 双币转账和同时包含入账、参考金额的记录需要整行，避免把数字缩得太小。
+                    final separateConversion =
+                        conversionText.isNotEmpty &&
+                        (entry.type == EntryType.transfer ||
+                            (accountAmountText != null &&
+                                baseAmountText != null) ||
+                            !_fitsConversion(
+                              context: context,
+                              width: width,
+                              style: subStyle,
+                              stamp: stamp,
+                              conversion: conversionText,
+                            ));
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
@@ -321,89 +357,86 @@ class TransactionTile extends StatelessWidget {
                           ],
                         ),
                         const SizedBox(height: 3),
+                        // 时间与账户共用一行，只有参考折算使用约等号，实际入账金额保持原样。
                         Row(
                           children: [
-                            Expanded(
-                              child: Wrap(
-                                spacing: 5,
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                children: [
-                                  Text(stamp, style: subStyle),
-                                  if (entry.note.isNotEmpty)
-                                    Text(
-                                      entry.note,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: subStyle,
-                                    ),
-                                  if (runningBalanceText != null)
-                                    Text(
-                                      runningBalanceText,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: subStyle?.copyWith(
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  if (tagLabels.isNotEmpty)
-                                    Text(
-                                      _tagSuffix(tagLabels),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: subStyle?.copyWith(
-                                        color: veriRoyal.withValues(alpha: 0.7),
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 6),
                             ConstrainedBox(
                               constraints: BoxConstraints(
-                                maxWidth: width * 0.5,
+                                maxWidth: width * 0.46,
                               ),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 7,
-                                  vertical: 1,
-                                ),
-                                decoration: BoxDecoration(
-                                  border: Border.all(
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .onSurface
-                                        .withValues(alpha: 0.14),
-                                  ),
-                                  borderRadius: BorderRadius.circular(999),
-                                ),
-                                child: Text(
-                                  accountLabel,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: Theme.of(context).textTheme.labelSmall
-                                      ?.copyWith(
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .onSurface
-                                            .withValues(alpha: 0.46),
-                                      ),
-                                ),
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(stamp, style: subStyle),
                               ),
                             ),
+                            Text(' · ', style: subStyle),
+                            Expanded(
+                              child: Text(
+                                accountLabel,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: subStyle,
+                              ),
+                            ),
+                            if (conversionText.isNotEmpty &&
+                                !separateConversion) ...[
+                              const SizedBox(width: 6),
+                              Text(conversionText, style: subStyle),
+                            ],
                           ],
                         ),
-                        if (conversionText.isNotEmpty) ...<Widget>[
+                        if (separateConversion) ...[
                           const SizedBox(height: 3),
-                          Text(
-                            conversionText,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.labelSmall
-                                ?.copyWith(
-                                  color: Theme.of(context).colorScheme.onSurface
-                                      .withValues(alpha: 0.42),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(conversionText, style: subStyle),
+                          ),
+                        ],
+                        if (entry.note.isNotEmpty || tagLabels.isNotEmpty) ...[
+                          const SizedBox(height: 3),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  entry.note,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: subStyle,
                                 ),
+                              ),
+                              if (tagLabels.isNotEmpty) ...[
+                                if (entry.note.isNotEmpty)
+                                  const SizedBox(width: 6),
+                                ConstrainedBox(
+                                  constraints: BoxConstraints(
+                                    maxWidth: entry.note.isEmpty
+                                        ? width
+                                        : width * 0.46,
+                                  ),
+                                  child: Text(
+                                    _tagSuffix(tagLabels),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: subStyle?.copyWith(
+                                      color: veriRoyal,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ],
+                        if (runningBalanceText != null) ...[
+                          const SizedBox(height: 3),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              runningBalanceText,
+                              style: subStyle?.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
                           ),
                         ],
                       ],

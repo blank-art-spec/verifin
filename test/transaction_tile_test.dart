@@ -97,14 +97,14 @@ void main() {
     await pumpTile(tester, entry());
     expect(find.text('食品餐饮'), findsNothing);
     expect(find.text('午餐'), findsOneWidget);
-    expect(find.text(' · '), findsNothing);
+    expect(find.text(' · '), findsOneWidget); // 仅时间与账户之间保留分隔点。
 
     await pumpTile(tester, entry(categoryId: 'food'));
     expect(find.text('食品餐饮'), findsOneWidget);
     expect(find.text('午餐'), findsNothing);
   });
 
-  testWidgets('最近交易按行分配宽度，长账户名不截断短分类，长备注可以另起一行', (tester) async {
+  testWidgets('最近交易按行分配宽度，长账户名不截断短分类，备注单独占用第三行', (tester) async {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     const note = '京东生鲜超市';
     for (final width in [393.0, 320.0]) {
@@ -216,16 +216,19 @@ void main() {
     expect(find.text('Partial refund'), findsNothing);
   });
 
-  testWidgets('无备注时副行不回退账户名（账户名只在右侧标签出现一次）', (tester) async {
+  testWidgets('无备注时只在时间旁显示一次账户名', (tester) async {
     await pumpTile(tester, entry(note: ''));
-    // 改动前：无备注副行会显示账户名 → 与右侧标签重复出现两次；改动后只剩右侧一次。
+    // 缺少备注时不重复显示账户名。
     expect(find.text('招商银行'), findsOneWidget);
   });
 
-  testWidgets('有备注时副行显示备注', (tester) async {
+  testWidgets('备注单独显示在账户下方', (tester) async {
     await pumpTile(tester, entry(note: '打车回家'));
     expect(find.text('打车回家'), findsOneWidget);
-    // 有备注就不显示账户名兜底，账户名仍只在右侧标签出现一次。
+    expect(
+      tester.getTopLeft(find.text('打车回家')).dy,
+      greaterThan(tester.getTopLeft(find.text('招商银行')).dy),
+    );
     expect(find.text('招商银行'), findsOneWidget);
   });
 
@@ -251,6 +254,31 @@ void main() {
     await pumpTile(tester, entry(occurredAt: DateTime(2020, 1, 15, 9, 0)));
     expect(find.text('09:00'), findsOneWidget);
     expect(find.textContaining('2020/01/15'), findsNothing);
+  });
+
+  testWidgets('参考折算与账户同行，备注和标签在下一行，汇率留在详情', (tester) async {
+    final item = entry(
+      note: '订阅',
+      tagIds: ['t1'],
+    ).copyWith(currencyCode: 'USD', referenceBaseAmount: 210, baseAmount: 210);
+    await pumpTile(
+      tester,
+      item,
+      tileAccounts: [account.copyWith(currencyCode: 'USD')],
+      baseCurrencyCode: 'CNY',
+    );
+    final time = tester.getCenter(find.text('09:00'));
+    final bank = tester.getCenter(find.text('招商银行'));
+    final amount = tester.getCenter(find.text('≈ 210 ¥'));
+    final note = tester.getCenter(find.text('订阅'));
+    final tag = tester.getCenter(find.text('#出差'));
+    expect(time.dy, closeTo(bank.dy, 1));
+    expect(bank.dy, closeTo(amount.dy, 1));
+    expect(amount.dx, greaterThan(bank.dx));
+    expect(note.dy, greaterThan(bank.dy));
+    expect(tag.dy, closeTo(note.dy, 1));
+    expect(tag.dx, greaterThan(note.dx));
+    expect(find.textContaining('汇率'), findsNothing);
   });
 
   testWidgets('跨币种交易以原币为主金额并显示账户实际金额', (tester) async {
